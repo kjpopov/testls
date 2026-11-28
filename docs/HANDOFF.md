@@ -168,7 +168,11 @@ if `gh` is allowed); update it when a session ends.
   independent of certificate trust and grade (#209, merged at `0d51b00`).
   `--tlsa` checks the service name and TCP port with local DNSSEC validation.
   Only authenticated DANE-EE records are compared to the leaf; PKIX and grade stay independent.
-  AIA intermediate fetching is the next open PKI item.
+  #210 merged at `8ec8c70`; CI, Coverage, Fuzz and cargo-deny passed.
+  `--aia` reports a supplemental path with bounded public HTTP issuer fetches;
+  it preserves the presented chain and never installs fetched roots. Tests in
+  `testls-scan/src/aia.rs` exercise a missing intermediate and an unrelated root.
+  HTTP/3 detection is the next unchecked v0.6.3 item.
 
 - Local fixture cross-check (2026-11-10, branch `docs/local-fixture-audit`
   from merged PR #159 at `2f61b5c`): maintainer authorized local scans with

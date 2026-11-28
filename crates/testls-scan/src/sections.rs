@@ -239,7 +239,7 @@ pub(crate) async fn certificate_section(
     sni: Option<&str>,
     host: &str,
     store: &TrustStore,
-    compare_roots: &std::collections::BTreeMap<String, TrustStore>,
+    options: &Options,
 ) -> CertificateOutcome {
     let chain = match fetch_certificates(transport, sni).await {
         Ok(chain) => chain,
@@ -271,9 +271,15 @@ pub(crate) async fn certificate_section(
     findings.extend(ocsp_findings(&chain.certificates, ocsp_response, now));
     let ocsp = ocsp_response.map(|der| verify_ocsp_response(der, &chain.certificates, now));
     let section = CertificateSection {
-        trust_comparison: (!compare_roots.is_empty()).then(|| TrustComparison {
+        aia: if options.aia == crate::AiaPolicy::PublicHttp {
+            Some(crate::aia::check(transport, &chain.certificates, store, now, primary).await)
+        } else {
+            None
+        },
+        trust_comparison: (!options.compare_roots.is_empty()).then(|| TrustComparison {
             primary,
-            bundles: compare_roots
+            bundles: options
+                .compare_roots
                 .iter()
                 .map(|(name, roots)| {
                     (

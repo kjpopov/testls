@@ -7,6 +7,7 @@
 
 #![doc = include_str!("native.md")]
 
+mod aia;
 mod profile;
 mod revocation;
 mod sections;
@@ -32,6 +33,16 @@ use testls_wire::ProtocolVersion;
 pub use profile::{SKIPPED, ScanProfile};
 pub use testls_probe::Parallelism;
 
+/// Network policy for Authority Information Access issuer discovery.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AiaPolicy {
+    /// No third-party issuer requests.
+    #[default]
+    Disabled,
+    /// Bounded, direct HTTP requests to public issuer addresses on port 80.
+    PublicHttp,
+}
+
 use sections::{
     certificate_section, later_sections, measured, policy_section, revocation_section,
     suite_sections,
@@ -42,6 +53,8 @@ use sections::{
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Options {
+    /// Fetch public HTTP caIssuers intermediates for a separate path check.
+    pub aia: AiaPolicy,
     /// Query CAA for the scan's DNS identity; disabled in all profiles by default.
     pub caa: Option<LookupDns>,
     /// Look up TLSA for the exact TCP service with local DNSSEC validation.
@@ -269,7 +282,7 @@ async fn scan_target(
 
     let host = sni.map_or_else(|| addr.ip().to_string(), str::to_owned);
     let (certificate, cert_findings, chain) =
-        certificate_section(&transport, sni, &host, store, &options.compare_roots).await;
+        certificate_section(&transport, sni, &host, store, options).await;
     on_event(Event::Certificate(&certificate));
     findings.extend(cert_findings);
 

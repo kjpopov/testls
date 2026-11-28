@@ -8,6 +8,9 @@ All notable changes to `testls` are listed here. The format follows
 
 ### Added
 
+- `--aia` reports whether fetching missing DER intermediates completes a path
+  to the primary trust store. The presented chain and grade are unchanged.
+  Rust `CertificateSection` literals can add `aia: None`.
 - `--tlsa` reports TLSA records for the target TCP service and compares
   locally DNSSEC-authenticated DANE-EE records to the observed leaf. PKIX
   trust and grade are unchanged. Rust `Scan` and `json::Report` literals

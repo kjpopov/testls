@@ -1,5 +1,6 @@
 //! Scan findings, severity model, and check implementations.
 
+mod aia;
 mod baseline;
 mod certificates;
 mod chain_order;
@@ -22,6 +23,7 @@ mod vulnerabilities;
 
 use std::fmt;
 
+pub use aia::{issuer_urls, signs_certificate};
 pub use baseline::{Sct, baseline_findings, embedded_scts, max_validity_days};
 pub use certificates::{CertificateInfo, certificate_findings, describe_certificate};
 pub use ciphers::{cipher_findings, cipher_name, cipher_severity};

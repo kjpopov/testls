@@ -126,6 +126,13 @@ per target, in scan order. This page describes schema version **2**.
 chain was retrieved. Path results use the same leaf-validity clamping as the
 primary trust check; they exclude hostname matching and revocation.
 
+`aia` is present only with `--aia` and a retrieved chain. `attempted` counts
+distinct issuer URLs tried (including blocked requests), `added` counts verified
+issuer certificates added as untrusted intermediates to a temporary copy, and
+`trusted` is the resulting primary path verdict (`null` for an unevaluable leaf).
+`detail` describes the result. The `chain` array and `trust_comparison` always
+use the certificates as presented, in their original order.
+
 An informational `cert.chain_order` finding identifies a certificate whose
 signature verifies with a nonadjacent issuer in `chain`, but not with the next
 certificate. Indices are zero-based. An omitted root alone does not trigger
