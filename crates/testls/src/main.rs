@@ -95,6 +95,10 @@ struct Cli {
     #[arg(long)]
     caa: bool,
 
+    /// Look up TLSA for this TCP service and compare authenticated DANE-EE records to the leaf.
+    #[arg(long)]
+    tlsa: bool,
+
     /// Trust the operating system's root certificates instead of the
     /// bundled Mozilla roots (`SSL_CERT_FILE` / `SSL_CERT_DIR` override the
     /// platform store).
@@ -175,7 +179,7 @@ struct Cli {
     #[arg(long)]
     mx: bool,
 
-    /// Ask this DNS server (UDP) for MX or CAA records instead of the system
+    /// Ask this DNS server (UDP) for MX, CAA or TLSA records instead of the system
     /// resolver; for the integration tests' fixture DNS.
     #[arg(long, alias = "mx-dns", hide = true, value_name = "ADDR")]
     dns_server: Option<std::net::SocketAddr>,
@@ -995,6 +999,7 @@ async fn scan(
         http: &scan.http,
         revocation: scan.revocation.as_ref(),
         caa: scan.caa.as_ref(),
+        tlsa: scan.tlsa.as_ref(),
         vulnerabilities: &scan.vulnerabilities,
         intolerance: &scan.intolerance,
         details: &scan.details,
@@ -1018,12 +1023,12 @@ fn scan_options(cli: &Cli, scan_target: &Target) -> Options {
     options.delay = cli.delay;
     options.parallel = cli.parallel;
     options.revocation = cli.revocation;
-    options.caa = cli.caa.then(|| {
-        cli.dns_server.map_or(
-            testls_probe::LookupDns::System,
-            testls_probe::LookupDns::Udp,
-        )
-    });
+    let dns = cli.dns_server.map_or(
+        testls_probe::LookupDns::System,
+        testls_probe::LookupDns::Udp,
+    );
+    options.caa = cli.caa.then_some(dns);
+    options.tlsa = cli.tlsa.then_some(dns);
     options.intrusive = cli.intrusive;
     options.revocation_allow_private = cli.revocation_allow_private;
     options.policies.clone_from(&cli.policies);

@@ -15,7 +15,7 @@ use testls_checks::{
 };
 use testls_probe::{
     CaaResult, CipherOrder, HandshakeDetails, HttpResponse, Intolerance, ProtocolResult,
-    ProtocolSupport,
+    ProtocolSupport, TlsaResult,
 };
 
 use crate::text::{
@@ -50,6 +50,8 @@ pub struct Report<'a> {
     pub certificate: &'a Result<CertificateSection, String>,
     /// CAA observation, omitted unless requested.
     pub caa: Option<&'a CaaResult>,
+    /// TLSA service records and any leaf comparisons, omitted unless requested.
+    pub tlsa: Option<&'a TlsaResult>,
     /// Reply to `GET /`, or why it could not be fetched.
     pub http: &'a Result<HttpResponse, String>,
     /// Revocation checks against the issuer's services, or why they could
@@ -103,6 +105,9 @@ struct Document<'a> {
     /// Current CAA issuance policy, not a certificate trust verdict.
     #[serde(skip_serializing_if = "Option::is_none")]
     caa: Option<CaaJson<'a>>,
+    /// TLSA evidence for the TCP service.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tlsa: Option<TlsaJson<'a>>,
     /// HTTP security headers result.
     http: HttpJson<'a>,
     /// Revocation check result, or `null` when not requested.
@@ -144,6 +149,55 @@ impl<'a> From<&'a CaaResult> for CaaJson<'a> {
             CaaResult::Absent => Self::Absent,
             CaaResult::NoName => Self::NoName,
             CaaResult::Error(error) => Self::Error { error },
+        }
+    }
+}
+
+/// DNSSEC authentication refers to the records, not the TLS session.
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum TlsaJson<'a> {
+    Found {
+        owner: &'a str,
+        authenticated: bool,
+        records: Vec<AssociationJson<'a>>,
+    },
+    NoRecords,
+    NoName,
+    Error {
+        error: &'a str,
+    },
+}
+
+/// A null comparison is neither a match nor a mismatch.
+#[derive(Debug, Serialize)]
+struct AssociationJson<'a> {
+    record: &'a str,
+    leaf_match: Option<bool>,
+}
+
+impl<'a> From<&'a TlsaResult> for TlsaJson<'a> {
+    /// Preserve the difference between absent records, unchecked data and DNS errors.
+    fn from(result: &'a TlsaResult) -> Self {
+        match result {
+            TlsaResult::Found {
+                owner,
+                authenticated,
+                records,
+            } => Self::Found {
+                owner,
+                authenticated: *authenticated,
+                records: records
+                    .iter()
+                    .map(|r| AssociationJson {
+                        record: &r.record,
+                        leaf_match: r.leaf_match,
+                    })
+                    .collect(),
+            },
+            TlsaResult::NoRecords => Self::NoRecords,
+            TlsaResult::NoName => Self::NoName,
+            TlsaResult::Error(error) => Self::Error { error },
         }
     }
 }
@@ -554,6 +608,7 @@ pub fn render(report: &Report<'_>) -> String {
         post_quantum: post_quantum(report.post_quantum),
         certificate: certificate(report.certificate),
         caa: report.caa.map(Into::into),
+        tlsa: report.tlsa.map(Into::into),
         http: http(report.http),
         revocation: report.revocation.map(revocation),
         vulnerabilities: report.vulnerabilities.iter().map(vulnerability).collect(),
@@ -1082,6 +1137,7 @@ mod tests {
             http: &Err("reset".into()),
             revocation: None,
             caa: None,
+            tlsa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1185,6 +1241,7 @@ mod tests {
             http: &http,
             revocation: None,
             caa: None,
+            tlsa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1249,6 +1306,7 @@ mod tests {
             http: &http,
             revocation: None,
             caa: None,
+            tlsa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1306,6 +1364,7 @@ mod tests {
             http: &http,
             revocation: None,
             caa: None,
+            tlsa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),

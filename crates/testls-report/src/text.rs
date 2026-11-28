@@ -14,7 +14,7 @@ use testls_checks::{
 };
 use testls_probe::{
     CaaResult, CipherOrder, CipherResult, HandshakeDetails, HttpResponse, Intolerance,
-    KeyExchangeResult, ProtocolResult, ProtocolSupport,
+    KeyExchangeResult, ProtocolResult, ProtocolSupport, TlsaResult,
 };
 use testls_wire::ProtocolVersion;
 
@@ -306,6 +306,37 @@ pub fn caa(result: &CaaResult) -> String {
         CaaResult::Absent => "CAA: no records found\n".into(),
         CaaResult::NoName => "CAA: not applicable (no DNS name)\n".into(),
         CaaResult::Error(e) => format!("CAA: lookup failed: {}\n", printable(e)),
+    }
+}
+
+/// Report DNSSEC authentication separately from any DANE-EE leaf comparison.
+#[must_use]
+pub fn tlsa(result: &TlsaResult) -> String {
+    match result {
+        TlsaResult::Found {
+            owner,
+            authenticated,
+            records,
+        } => {
+            let proof = if *authenticated {
+                "DNSSEC authenticated"
+            } else {
+                "not authenticated"
+            };
+            let mut out = format!("TLSA at {} ({proof})\n", printable(owner));
+            for r in records {
+                let comparison = match r.leaf_match {
+                    Some(true) => "matches observed leaf",
+                    Some(false) => "does not match observed leaf",
+                    None => "leaf not compared",
+                };
+                let _ = writeln!(out, "  {} ({comparison})", printable(&r.record));
+            }
+            out
+        }
+        TlsaResult::NoRecords => "TLSA: no records returned\n".into(),
+        TlsaResult::NoName => "TLSA: not applicable (no DNS name)\n".into(),
+        TlsaResult::Error(e) => format!("TLSA: lookup failed: {}\n", printable(e)),
     }
 }
 

@@ -22,6 +22,7 @@ mod response;
 mod robot;
 mod starttls;
 mod ticketbleed;
+mod tlsa;
 mod upgrade;
 
 use std::fmt;
@@ -57,6 +58,7 @@ pub use robot::{probe_robot, probe_robot_flow};
 pub use starttls::Starttls;
 use testls_wire::{DecodeError, EncodeError};
 pub use ticketbleed::{TicketbleedVerdict, probe_ticketbleed};
+pub use tlsa::{TlsaAssociation, TlsaResult, lookup_tlsa};
 pub use upgrade::{TlsUpgrade, probe_tls_upgrade};
 
 /// Error from a single probe.
