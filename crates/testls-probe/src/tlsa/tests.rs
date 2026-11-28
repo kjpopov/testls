@@ -243,3 +243,29 @@ async fn validation_shares_initial_deadline() {
     .expect("validation must not start a second two-second budget");
     assert_eq!(result, TlsaResult::Error("TLSA lookup timed out".into()));
 }
+
+/// Cancelling a setup that is already blocked must allow its runtime to shut down.
+#[test]
+fn stalled_setup_does_not_hold_runtime() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (started, ready) = tokio::sync::oneshot::channel();
+    let (release, wait) = std::sync::mpsc::channel();
+    let (finished, outcome) = std::sync::mpsc::channel();
+    runtime.block_on(async {
+        let task = tokio::spawn(resolver_setup(move || {
+            started.send(()).unwrap();
+            let released = wait.recv_timeout(Duration::from_secs(5)).is_ok();
+            finished.send(released).unwrap();
+            LookupDns::Udp("127.0.0.1:53".parse().unwrap()).build(Duration::from_secs(1))
+        }));
+        ready.await.unwrap();
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+    });
+    drop(runtime);
+    release.send(()).unwrap();
+    assert!(outcome.recv_timeout(Duration::from_secs(5)).unwrap());
+}

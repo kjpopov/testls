@@ -76,19 +76,44 @@ pub async fn lookup_tlsa(
     tokio::time::timeout(budget, async {
         // System resolver setup reads files or the registry synchronously. A slow
         // configuration read must not hold the scan or restart its DNS budget.
-        let setup = tokio::task::spawn_blocking(move || {
+        let setup = resolver_setup(move || {
             let mut builder = dns.builder(budget)?;
             builder.options_mut().validate = true;
             builder.build()
         });
         match setup.await {
-            Ok(Ok(resolver)) => lookup(&resolver, query, leaf).await,
-            Ok(Err(e)) => TlsaResult::Error(e.to_string()),
-            Err(_) => TlsaResult::Error("TLSA resolver setup failed".into()),
+            Ok(resolver) => lookup(&resolver, query, leaf).await,
+            Err(reason) => TlsaResult::Error(reason),
         }
     })
     .await
     .unwrap_or_else(|_| TlsaResult::Error("TLSA lookup timed out".into()))
+}
+
+/// Isolate synchronous OS configuration reads from Tokio shutdown. A read
+/// already in progress cannot be cancelled; it keeps its slot until it exits.
+/// Callers waiting for a free slot remain cancellable under the lookup deadline.
+async fn resolver_setup(
+    build: impl FnOnce() -> Result<TokioResolver, NetError> + Send + 'static,
+) -> Result<TokioResolver, String> {
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    let slot = SLOTS
+        .acquire()
+        .await
+        .expect("private semaphore never closed");
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("testls-resolver-setup".into())
+        .spawn(move || {
+            let _slot = slot;
+            if !tx.is_closed() {
+                let _ = tx.send(build());
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    rx.await
+        .map_err(|_| "TLSA resolver setup failed".to_owned())?
+        .map_err(|e| e.to_string())
 }
 
 /// Query a fully qualified service owner; negative answers carry no trust claim.
