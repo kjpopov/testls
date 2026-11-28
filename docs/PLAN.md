@@ -187,7 +187,8 @@ piece in its own PR; tick the release only after the tagged workflow passes.
 - [x] Library API for callers of `testls-scan` (compiling example in PR #202).
 - [x] Offline pcap import: `testls pcap FILE` reports visible TLS hello metadata (#113).
 - [x] Browser WASM build for offline pcap inspection, sharing the CLI decoder (#113).
-- [ ] PKI: CAA lookup and DANE/TLSA lookup.
+- [x] PKI: opt-in CAA lookup for the scan's DNS identity, including inherited records (#115).
+- [ ] PKI: opt-in DANE/TLSA lookup; a DANE trust claim requires DNSSEC validation (#115).
 - [x] PKI: report a verifiable misplaced issuer in the certificate order sent by the server (#115).
 - [ ] PKI: opt-in AIA intermediate fetching (#115).
 - [x] PKI: compare repeatable named PEM bundles alongside the primary store (#115).

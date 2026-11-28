@@ -13,8 +13,8 @@ use testls_checks::{
     protocol_severity, revocation_reason_name,
 };
 use testls_probe::{
-    CipherOrder, CipherResult, HandshakeDetails, HttpResponse, Intolerance, KeyExchangeResult,
-    ProtocolResult, ProtocolSupport,
+    CaaResult, CipherOrder, CipherResult, HandshakeDetails, HttpResponse, Intolerance,
+    KeyExchangeResult, ProtocolResult, ProtocolSupport,
 };
 use testls_wire::ProtocolVersion;
 
@@ -290,6 +290,23 @@ pub fn revocation(section: &Result<Vec<RevocationCheck>, String>, paint: Painter
         );
     }
     out
+}
+
+/// Shows current CAA observations separately from certificate trust.
+#[must_use]
+pub fn caa(result: &CaaResult) -> String {
+    match result {
+        CaaResult::Found { owner, records } => {
+            let mut out = format!("CAA at {}\n", printable(owner));
+            for record in records {
+                let _ = writeln!(out, "  {}", printable(record));
+            }
+            out
+        }
+        CaaResult::Absent => "CAA: no records found\n".into(),
+        CaaResult::NoName => "CAA: not applicable (no DNS name)\n".into(),
+        CaaResult::Error(e) => format!("CAA: lookup failed: {}\n", printable(e)),
+    }
 }
 
 /// Escapes control characters (e.g. terminal escape sequences) in text

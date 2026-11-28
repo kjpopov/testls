@@ -91,6 +91,10 @@ struct Cli {
     #[arg(long, value_name = "NAME=FILE")]
     compare_ca: Vec<Bundle>,
 
+    /// Look up current CAA issuance policy for the DNS name (informational).
+    #[arg(long)]
+    caa: bool,
+
     /// Trust the operating system's root certificates instead of the
     /// bundled Mozilla roots (`SSL_CERT_FILE` / `SSL_CERT_DIR` override the
     /// platform store).
@@ -171,10 +175,10 @@ struct Cli {
     #[arg(long)]
     mx: bool,
 
-    /// Ask this DNS server (UDP) for MX records instead of the system
+    /// Ask this DNS server (UDP) for MX or CAA records instead of the system
     /// resolver; for the integration tests' fixture DNS.
-    #[arg(long, hide = true, value_name = "ADDR")]
-    mx_dns: Option<std::net::SocketAddr>,
+    #[arg(long, alias = "mx-dns", hide = true, value_name = "ADDR")]
+    dns_server: Option<std::net::SocketAddr>,
 
     /// Read suppressions from this TOML file instead of `.testls.toml` in
     /// the working directory (which is optional).
@@ -666,7 +670,7 @@ async fn mail_hosts(
         return Ok((targets, Vec::new()));
     }
     let timeout = Duration::from_secs(cli.connect_timeout);
-    let resolver = match cli.mx_dns {
+    let resolver = match cli.dns_server {
         Some(server) => MxResolver::with_server(server, timeout),
         None => MxResolver::system(timeout),
     }
@@ -990,6 +994,7 @@ async fn scan(
         certificate: &scan.certificate,
         http: &scan.http,
         revocation: scan.revocation.as_ref(),
+        caa: scan.caa.as_ref(),
         vulnerabilities: &scan.vulnerabilities,
         intolerance: &scan.intolerance,
         details: &scan.details,
@@ -1013,6 +1018,12 @@ fn scan_options(cli: &Cli, scan_target: &Target) -> Options {
     options.delay = cli.delay;
     options.parallel = cli.parallel;
     options.revocation = cli.revocation;
+    options.caa = cli.caa.then(|| {
+        cli.dns_server.map_or(
+            testls_probe::LookupDns::System,
+            testls_probe::LookupDns::Udp,
+        )
+    });
     options.intrusive = cli.intrusive;
     options.revocation_allow_private = cli.revocation_allow_private;
     options.policies.clone_from(&cli.policies);

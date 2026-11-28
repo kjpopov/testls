@@ -729,6 +729,38 @@ fn smtp_without_starttls() {
 /// Fixture DNS (`CoreDNS`) published on loopback by `tests/servers`.
 const FIXTURE_DNS: &str = "127.0.0.1:15353";
 
+/// CAA follows the SNI identity to its parent. An unrequested lookup is
+/// omitted, and the same chain receives the same trust findings and grade.
+#[test]
+#[ignore = "needs tests/servers running"]
+fn inherited_caa() {
+    let mut args = vec![
+        "--profile",
+        "quick",
+        "--starttls",
+        "smtp",
+        "--format",
+        "json",
+        "--sni",
+        "smtp.fixtures.test",
+        "--dns-server",
+        FIXTURE_DNS,
+    ];
+    let baseline = scan("127.0.0.1:14425", &args);
+    args.push("--caa");
+    let with = scan("127.0.0.1:14425", &args);
+    let raw: serde_json::Value = serde_json::from_str(&baseline.stdout).unwrap();
+    let got: serde_json::Value = serde_json::from_str(&with.stdout).unwrap();
+    assert!(raw.get("caa").is_none());
+    assert_eq!(
+        got["caa"],
+        serde_json::json!({"status":"found", "owner":"fixtures.test.", "records":["0 issue \"ca.fixtures.test\""]})
+    );
+    assert_eq!(got["findings"], raw["findings"]);
+    assert_eq!(got["grade"], raw["grade"]);
+    assert_eq!(with.code, baseline.code);
+}
+
 /// Runs `testls` with `args`, waiting for the SMTP fixture first; returns
 /// exit code, stdout and stderr.
 fn mx_scan(args: &[&str]) -> (i32, String, String) {

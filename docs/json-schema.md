@@ -39,6 +39,7 @@ per target, in scan order. This page describes schema version **2**.
 | `certificate` | object | The [certificate chain](#certificate-chain) |
 | `http` | object | [HTTP headers](#http-headers) of the reply to `GET /` |
 | `revocation` | object or null | [Revocation](#revocation) check with `--revocation`; `null` without it |
+| `caa` | object, optional | Only with `--caa`: current DNS issuance policy, separate from certificate validation |
 | `vulnerabilities` | array | [Vulnerabilities](#vulnerability) derived from the scan data |
 | `intolerance` | object | [ClientHello tolerance](#clienthello-tolerance) tests |
 | `details` | object | [Handshake details](#handshake-details) |
@@ -155,6 +156,14 @@ It offers `Accept-Encoding: gzip, deflate, br, zstd` like a browser, so the
 | `cookies[].http_only` | boolean | `HttpOnly` is present |
 | `cookies[].same_site` | string or null | `SameSite` value, `null` when absent |
 | `error` | string | Only when the headers could not be fetched, e.g. the server does not speak HTTP |
+
+### CAA
+
+`status` is `found`, `absent` (searched through the top-level domain), `no_name`
+(no DNS identity), or `error` (incomplete lookup, with an `error` string).
+`found` includes the fully qualified `owner` and sorted `records` in DNS text
+format, e.g. `0 issue "ca.example"`. Binary value octets use decimal DNS escapes.
+No DNSSEC or certificate-authorization verdict is implied.
 
 ### Revocation
 

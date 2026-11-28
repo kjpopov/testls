@@ -1,9 +1,11 @@
 //! Async TLS probes over TCP built on testls-wire.
 
+mod caa;
 mod ccs;
 mod certificates;
 mod ciphers;
 mod details;
+mod dns;
 mod features;
 mod fetch;
 #[doc(hidden)]
@@ -31,10 +33,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpSocket, TcpStream};
 use tokio::time::timeout;
 
+pub use caa::{CaaResult, lookup_caa};
 pub use ccs::probe_ccs;
 pub use certificates::{CertificateChain, fetch_certificates};
 pub use ciphers::{CipherOrder, CipherResult, enumerate_ciphers};
 pub use details::{HandshakeDetails, probe_details};
+pub use dns::LookupDns;
 pub use features::{HandshakeFeatures, probe_features};
 pub use fetch::{Fetcher, HttpBody, public_address};
 pub use groups::{DhSuiteResult, KeyExchangeResult, probe_key_exchange};

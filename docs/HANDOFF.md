@@ -163,7 +163,9 @@ if `gh` is allowed); update it when a session ends.
   Merged in #207. Named PEM bundles (`--compare-ca NAME=FILE`) now report
   path-building results alongside the primary store in text and JSON; see
   `crates/testls/tests/servers.rs::compare_named_ca_paths` for the primary-store isolation test.
-  AIA fetching and opt-in CAA/TLSA lookups remain open.
+  #208 merged; CI, Coverage and cargo-deny passed on `72de8e9`.
+  `--caa` reports the nearest relevant issuance-policy RRset in text/JSON (#115),
+  independent of certificate trust and grade. DANE/TLSA and AIA fetching remain open.
 
 - Local fixture cross-check (2026-11-10, branch `docs/local-fixture-audit`
   from merged PR #159 at `2f61b5c`): maintainer authorized local scans with
