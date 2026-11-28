@@ -150,6 +150,24 @@ impl TrustStore {
     pub fn is_public(&self) -> bool {
         self.public
     }
+
+    /// Checks for a server-authentication path from the presented chain to
+    /// these roots. Returns `None` when no leaf can be evaluated.
+    /// Like the primary trust check, this excludes hostname matching and
+    /// clamps the verification time to the leaf validity interval.
+    /// A rejected path carries its `cert.untrusted` finding.
+    #[must_use]
+    pub fn check_path(&self, chain: &[Vec<u8>], now: i64) -> Option<Result<(), Finding>> {
+        verify(chain, now, self).map(|result| {
+            result.map_err(|e| {
+                Finding::new(
+                    "cert.untrusted",
+                    Severity::High,
+                    format!("certificate chain is not trusted: {}", reason(&e, chain)),
+                )
+            })
+        })
+    }
 }
 
 /// Verifies a DER certificate chain (leaf first) for TLS server
@@ -160,14 +178,11 @@ impl TrustStore {
 /// reported by [`certificate_findings`](crate::certificate_findings)).
 #[must_use]
 pub fn trust_findings(chain: &[Vec<u8>], now: i64, store: &TrustStore) -> Vec<Finding> {
-    match verify(chain, now, store) {
-        Some(Err(e)) => vec![Finding::new(
-            "cert.untrusted",
-            Severity::High,
-            format!("certificate chain is not trusted: {}", reason(&e, chain)),
-        )],
-        Some(Ok(())) | None => Vec::new(),
-    }
+    store
+        .check_path(chain, now)
+        .and_then(Result::err)
+        .into_iter()
+        .collect()
 }
 
 /// Whether the chain (leaf first) verifies for TLS server authentication
@@ -299,6 +314,20 @@ mod tests {
             messages(&[LEAF, INTERMEDIATE, ROOT], MID_2026, &store),
             NONE
         );
+    }
+
+    /// An absence of evidence is distinct from a path rejected by the store.
+    #[test]
+    fn comparison_path_states() {
+        let roots = test_store();
+        let chain = [LEAF.to_vec(), INTERMEDIATE.to_vec()];
+        assert_eq!(roots.check_path(&chain, MID_2026), Some(Ok(())));
+        assert!(matches!(
+            TrustStore::webpki().check_path(&chain, MID_2026),
+            Some(Err(_))
+        ));
+        assert_eq!(roots.check_path(&[], MID_2026), None);
+        assert_eq!(roots.check_path(&[vec![0]], MID_2026), None);
     }
 
     /// A missing intermediate breaks the path.

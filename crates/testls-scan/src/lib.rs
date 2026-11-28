@@ -41,6 +41,9 @@ use sections::{
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Options {
+    /// Named trust stores to compare with the primary store, without changing
+    /// findings or grading. May be shared across targets; empty by default.
+    pub compare_roots: std::sync::Arc<std::collections::BTreeMap<String, TrustStore>>,
     /// Server name to send in SNI and check the certificate against; the
     /// target IP is checked when `None`.
     pub sni: Option<String>,
@@ -249,7 +252,7 @@ async fn scan_target(
 
     let host = sni.map_or_else(|| addr.ip().to_string(), str::to_owned);
     let (certificate, cert_findings, chain) =
-        certificate_section(&transport, sni, &host, store).await;
+        certificate_section(&transport, sni, &host, store, &options.compare_roots).await;
     on_event(Event::Certificate(&certificate));
     findings.extend(cert_findings);
 

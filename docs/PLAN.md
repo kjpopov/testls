@@ -190,7 +190,7 @@ piece in its own PR; tick the release only after the tagged workflow passes.
 - [ ] PKI: CAA lookup and DANE/TLSA lookup.
 - [x] PKI: report a verifiable misplaced issuer in the certificate order sent by the server (#115).
 - [ ] PKI: opt-in AIA intermediate fetching (#115).
-- [ ] PKI: additional trust stores.
+- [x] PKI: compare repeatable named PEM bundles alongside the primary store (#115).
 - [ ] HTTP/3 (QUIC) detection.
 - [ ] Encrypted Client Hello detection.
 - [ ] DTLS detection.

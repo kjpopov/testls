@@ -3,6 +3,7 @@
 mod baseline;
 mod config;
 mod pcap;
+mod roots;
 
 use std::fmt::Write as _;
 use std::io::{IsTerminal as _, Write as _};
@@ -21,6 +22,7 @@ use testls_wire::ProtocolVersion;
 
 use baseline::Baseline;
 use config::Config;
+use roots::{Bundle, ScanRoots};
 use testls_report::json::Suppressed;
 use testls_scan::target::{self, Host, ProxySpec, ResolveOverride, Target, TargetSpec};
 use testls_scan::{Event, Options, Parallelism, ScanProfile, unix_now};
@@ -83,6 +85,11 @@ struct Cli {
     /// bundled Mozilla roots.
     #[arg(long, value_name = "FILE")]
     ca_file: Option<PathBuf>,
+
+    /// Also compare the presented chain against this named PEM bundle. Repeat
+    /// for several bundles. Only the primary store affects findings and grade.
+    #[arg(long, value_name = "NAME=FILE")]
+    compare_ca: Vec<Bundle>,
 
     /// Trust the operating system's root certificates instead of the
     /// bundled Mozilla roots (`SSL_CERT_FILE` / `SSL_CERT_DIR` override the
@@ -708,7 +715,7 @@ async fn scan_all(cli: &Cli) -> ExitCode {
     let ready = targets(cli).and_then(|t| {
         let config = Config::load(cli.config.as_deref())?;
         let baseline = cli.baseline.as_deref().map(Baseline::load).transpose()?;
-        let store = trust_store(cli.ca_file.as_deref(), cli.system_roots)?;
+        let store = ScanRoots::load(cli)?;
         Ok((t, store, (config, baseline.unwrap_or_default())))
     });
     let (targets, store, (config, baseline)) = match ready {
@@ -938,13 +945,14 @@ fn transport(cli: &Cli, addr: SocketAddr, proxy: Option<SocketAddr>) -> Transpor
 /// accept.
 async fn scan(
     cli: &Cli,
-    store: &TrustStore,
+    store: &ScanRoots,
     rules: (&Config, &Baseline),
     scan_target: &Target,
     transport: Transport,
 ) -> Outcome {
     let paint = painter(cli);
-    let options = scan_options(cli, scan_target);
+    let mut options = scan_options(cli, scan_target);
+    options.compare_roots = std::sync::Arc::clone(&store.bundles);
     let target = scan_target.to_string();
     let is_text = cli.format == Format::Text;
     if is_text {
@@ -958,7 +966,7 @@ async fn scan(
             print!("\n{}", event.text(paint));
         }
     };
-    let scan = match testls_scan::scan(transport, &options, store, &mut on_event).await {
+    let scan = match testls_scan::scan(transport, &options, &store.primary, &mut on_event).await {
         Ok(scan) => scan,
         Err(e) => return Outcome::failed(scan_target, &e.to_string()),
     };

@@ -119,7 +119,17 @@ testls --proxy proxy.example:3128 example.com
 # Trust the operating system's roots or a private CA instead of Mozilla's
 testls --system-roots intranet.example
 testls --ca-file my-ca.pem 10.0.0.5 --sni intranet.example
+
+# Compare two PEM bundles while keeping Mozilla as the primary store
+testls --compare-ca fleet=fleet.pem --compare-ca partner=partner.pem intranet.example
 ```
+
+`--compare-ca NAME=FILE` adds path-building results to text and JSON reports.
+Each bundle is checked independently against the same presented chain. A
+trusted path says nothing about a hostname mismatch or an expired leaf: those
+are separate findings. Only the primary store influences findings, grade and
+exit status. Names are case-sensitive and unique (1–64 ASCII letters, digits,
+dots, underscores or hyphens). An unusable bundle is a configuration error.
 
 ## Scan depth
 
