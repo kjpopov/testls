@@ -14,10 +14,11 @@ testls-wire.workspace = true
 getrandom.workspace = true
 futures-util = { workspace = true, features = ["alloc"] }
 num-bigint.workspace = true
-tokio = { workspace = true, features = ["net", "io-util", "time"] }
+tokio = { workspace = true, features = ["net", "io-util", "time", "sync"] }
 rustls.workspace = true
 tokio-rustls.workspace = true
-hickory-resolver.workspace = true
+hickory-resolver = { workspace = true, features = ["dnssec-ring"] }
+ring.workspace = true
 x509-parser.workspace = true
 
 [dev-dependencies]

@@ -103,6 +103,22 @@ These local DNS queries do not use the HTTP proxy or `--resolve`. No profile
 enables CAA by default. CAA describes issuance policy now, not when the
 presented certificate was issued; it changes neither trust, findings nor grade.
 
+## TLSA and DANE-EE
+
+`testls --tlsa mail.example.com:8443` looks up `_8443._tcp.mail.example.com.`
+using the system's DNS servers and locally validates signatures against the DNS
+root trust anchors. It uses the actual target port and the SNI hostname; for
+an IP target, supply `--sni NAME`. No profile enables the lookup by default.
+The DNS queries bypass the HTTP proxy and `--resolve` and share one `--read-timeout` budget.
+
+Text and JSON report the record owner and whether DNSSEC authenticated the
+records and any aliases. For authenticated DANE-EE (usage 3) records, the
+scanner compares the observed leaf certificate or its public key (SPKI) using
+exact DER, SHA-256 or SHA-512, as specified by the record. Other usages and
+unsupported records are shown without a comparison. A match describes the
+certificate observed; it does not authenticate the TLS session or override
+PKIX trust. A lookup failure does not change findings, grade or exit status.
+
 ## Connection control
 
 `--delay 250ms` makes the scanner wait at least 250 milliseconds between

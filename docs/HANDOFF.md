@@ -165,7 +165,10 @@ if `gh` is allowed); update it when a session ends.
   `crates/testls/tests/servers.rs::compare_named_ca_paths` for the primary-store isolation test.
   #208 merged; CI, Coverage and cargo-deny passed on `72de8e9`.
   `--caa` reports the nearest relevant issuance-policy RRset in text/JSON (#115),
-  independent of certificate trust and grade. DANE/TLSA and AIA fetching remain open.
+  independent of certificate trust and grade (#209, merged at `0d51b00`).
+  `--tlsa` checks the service name and TCP port with local DNSSEC validation.
+  Only authenticated DANE-EE records are compared to the leaf; PKIX and grade stay independent.
+  AIA intermediate fetching is the next open PKI item.
 
 - Local fixture cross-check (2026-11-10, branch `docs/local-fixture-audit`
   from merged PR #159 at `2f61b5c`): maintainer authorized local scans with

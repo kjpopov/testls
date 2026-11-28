@@ -8,6 +8,10 @@ All notable changes to `testls` are listed here. The format follows
 
 ### Added
 
+- `--tlsa` reports TLSA records for the target TCP service and compares
+  locally DNSSEC-authenticated DANE-EE records to the observed leaf. PKIX
+  trust and grade are unchanged. Rust `Scan` and `json::Report` literals
+  can add `tlsa: None`; exhaustive event matches must handle `Event::Tlsa`.
 - `--caa` reports the current CAA issuance policy for a DNS name in text and
   JSON, including inherited records. It does not affect certificate trust or grade.
   Rust callers constructing `json::Report` can add `caa: None`; exhaustive

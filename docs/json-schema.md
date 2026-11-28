@@ -40,6 +40,7 @@ per target, in scan order. This page describes schema version **2**.
 | `http` | object | [HTTP headers](#http-headers) of the reply to `GET /` |
 | `revocation` | object or null | [Revocation](#revocation) check with `--revocation`; `null` without it |
 | `caa` | object, optional | Only with `--caa`: current DNS issuance policy, separate from certificate validation |
+| `tlsa` | object, optional | Only with `--tlsa`: DNSSEC status and TLSA associations for the TCP service |
 | `vulnerabilities` | array | [Vulnerabilities](#vulnerability) derived from the scan data |
 | `intolerance` | object | [ClientHello tolerance](#clienthello-tolerance) tests |
 | `details` | object | [Handshake details](#handshake-details) |
@@ -164,6 +165,16 @@ It offers `Accept-Encoding: gzip, deflate, br, zstd` like a browser, so the
 `found` includes the fully qualified `owner` and sorted `records` in DNS text
 format, e.g. `0 issue "ca.example"`. Binary value octets use decimal DNS escapes.
 No DNSSEC or certificate-authorization verdict is implied.
+
+### TLSA
+
+`status` is `found`, `no_records` (no association returned, not a claim of
+authenticated denial), `no_name`, or `error` (includes an `error` string).
+`found` adds the fully qualified terminal `owner`, `authenticated` (local DNSSEC
+validation of the record set and alias chain) and `records`. Each entry has a
+DNS presentation `record` and `leaf_match`: `true` or `false` for a supported,
+authenticated DANE-EE association compared to the observed leaf, otherwise
+`null`. Neither a match nor a mismatch changes the PKIX findings or grade.
 
 ### Revocation
 

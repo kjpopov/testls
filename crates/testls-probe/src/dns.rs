@@ -2,10 +2,10 @@
 
 use std::{net::SocketAddr, time::Duration};
 
-use hickory_resolver::TokioResolver;
 use hickory_resolver::config::{NameServerConfig, ResolveHosts, ResolverConfig};
 use hickory_resolver::net::{DnsError, NetError, NoRecords, runtime::TokioRuntimeProvider};
 use hickory_resolver::proto::op::ResponseCode;
+use hickory_resolver::{ResolverBuilder, TokioResolver};
 
 /// Where to send an explicitly requested DNS lookup.
 #[derive(Debug, Clone, Copy, Default)]
@@ -20,6 +20,14 @@ pub enum LookupDns {
 impl LookupDns {
     /// Build a resolver with a per-query timeout; retain aliases for owner attribution.
     pub(crate) fn build(self, timeout: Duration) -> Result<TokioResolver, NetError> {
+        self.builder(timeout)?.build()
+    }
+
+    /// Preserve the same upstream settings when a lookup requires local DNSSEC validation.
+    pub(crate) fn builder(
+        self,
+        timeout: Duration,
+    ) -> Result<ResolverBuilder<TokioRuntimeProvider>, NetError> {
         let mut builder = match self {
             Self::System => TokioResolver::builder_tokio()?,
             Self::Udp(server) => {
@@ -38,7 +46,7 @@ impl LookupDns {
         };
         builder.options_mut().timeout = timeout;
         builder.options_mut().preserve_intermediates = true;
-        builder.build()
+        Ok(builder)
     }
 }
 

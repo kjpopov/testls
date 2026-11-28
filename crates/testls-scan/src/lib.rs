@@ -22,7 +22,8 @@ use testls_checks::{
 };
 use testls_probe::{
     CaaResult, HandshakeDetails, HttpResponse, Intolerance, LookupDns, ProtocolResult,
-    ProtocolSupport, Transport, detect_protocols_with_limit, lookup_caa, with_connection_delay,
+    ProtocolSupport, TlsaResult, Transport, detect_protocols_with_limit, lookup_caa, lookup_tlsa,
+    with_connection_delay,
 };
 use testls_report::Painter;
 use testls_report::text::{self, CertificateSection, CipherSection, KeyExchangeSection};
@@ -43,6 +44,8 @@ use sections::{
 pub struct Options {
     /// Query CAA for the scan's DNS identity; disabled in all profiles by default.
     pub caa: Option<LookupDns>,
+    /// Look up TLSA for the exact TCP service with local DNSSEC validation.
+    pub tlsa: Option<LookupDns>,
     /// Named trust stores to compare with the primary store, without changing
     /// findings or grading. May be shared across targets; empty by default.
     pub compare_roots: std::sync::Arc<std::collections::BTreeMap<String, TrustStore>>,
@@ -80,6 +83,8 @@ pub enum Event<'a> {
     Certificate(&'a Result<CertificateSection, String>),
     /// Current CAA issuance policy observed via DNS (only when requested).
     Caa(&'a CaaResult),
+    /// DNSSEC and leaf association evidence (only when requested).
+    Tlsa(&'a TlsaResult),
     /// Revocation checks, or why they could not run.
     Revocation(&'a Result<Vec<RevocationCheck>, String>),
     /// Reply to `GET /`, or why it could not be fetched.
@@ -105,6 +110,7 @@ impl Event<'_> {
             Self::PostQuantum(_) => "post_quantum",
             Self::Certificate(_) => "certificate",
             Self::Caa(_) => "caa",
+            Self::Tlsa(_) => "tlsa",
             Self::Revocation(_) => "revocation",
             Self::Http(_) | Self::HttpSkipped(_) => "http",
             Self::Vulnerabilities(_) => "vulnerabilities",
@@ -133,6 +139,7 @@ impl Event<'_> {
             Self::PostQuantum(pq) => text::post_quantum(pq, paint),
             Self::Certificate(c) => text::certificate(c, paint),
             Self::Caa(c) => text::caa(c),
+            Self::Tlsa(t) => text::tlsa(t),
             Self::Revocation(r) => text::revocation(r, paint),
             Self::Http(h) => text::http(h, paint),
             Self::HttpSkipped(reason) => format!("HTTP headers: {reason}"),
@@ -188,6 +195,8 @@ pub struct Scan {
     pub certificate: Result<CertificateSection, String>,
     /// Relevant CAA records for the DNS identity, when explicitly requested.
     pub caa: Option<CaaResult>,
+    /// Service-specific TLSA evidence, when explicitly requested.
+    pub tlsa: Option<TlsaResult>,
     /// DER certificate chain when it was retrieved.
     pub chain: Option<Vec<Vec<u8>>>,
     /// Revocation checks; `None` when not requested.
@@ -272,6 +281,15 @@ async fn scan_target(
         None
     };
 
+    let tlsa = if let Some(dns) = options.tlsa {
+        let leaf = chain.as_deref().and_then(|c| c.first()).map(Vec::as_slice);
+        let result = lookup_tlsa(sni, addr.port(), dns, transport.read_timeout, leaf).await;
+        on_event(Event::Tlsa(&result));
+        Some(result)
+    } else {
+        None
+    };
+
     let revocation = if options.revocation || options.profile.full() {
         let allow_private = options.revocation_allow_private;
         let (section, more) = revocation_section(&transport, chain.as_deref(), allow_private).await;
@@ -310,6 +328,7 @@ async fn scan_target(
         post_quantum,
         certificate,
         caa,
+        tlsa,
         chain,
         revocation,
         http,

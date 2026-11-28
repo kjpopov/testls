@@ -761,6 +761,39 @@ fn inherited_caa() {
     assert_eq!(with.code, baseline.code);
 }
 
+/// A DNS timeout reports an optional TLSA error and preserves the primary scan result.
+#[test]
+#[ignore = "needs tests/servers running"]
+fn tlsa_timeout_preserves_scan() {
+    // Hold the port without replying so the result is independent of the host resolver.
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let dns = silent.local_addr().unwrap().to_string();
+    let mut args = vec![
+        "--profile",
+        "quick",
+        "--starttls",
+        "smtp",
+        "--format",
+        "json",
+        "--sni",
+        "smtp.fixtures.test",
+        "--read-timeout",
+        "1",
+        "--dns-server",
+        &dns,
+    ];
+    let baseline = scan("127.0.0.1:14425", &args);
+    args.push("--tlsa");
+    let with = scan("127.0.0.1:14425", &args);
+    let raw: serde_json::Value = serde_json::from_str(&baseline.stdout).unwrap();
+    let got: serde_json::Value = serde_json::from_str(&with.stdout).unwrap();
+    assert!(raw.get("tlsa").is_none());
+    assert_eq!(got["tlsa"]["status"], "error");
+    assert_eq!(got["findings"], raw["findings"]);
+    assert_eq!(got["grade"], raw["grade"]);
+    assert_eq!(with.code, baseline.code);
+}
+
 /// Runs `testls` with `args`, waiting for the SMTP fixture first; returns
 /// exit code, stdout and stderr.
 fn mx_scan(args: &[&str]) -> (i32, String, String) {
