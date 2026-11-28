@@ -54,6 +54,10 @@ crlDistributionPoints=URI:http://crl.example.test/ca.crl,URI:ldap://crl.example.
 [intermediate]
 basicConstraints=critical,CA:true
 keyUsage=critical,keyCertSign,cRLSign
+[cross]
+basicConstraints=critical,CA:true
+keyUsage=critical,keyCertSign,cRLSign
+authorityInfoAccess=caIssuers;URI:http://ca.example.test/ca.der
 [indirect]
 basicConstraints=CA:false
 subjectAltName=DNS:localhost
@@ -115,6 +119,9 @@ issue urls-revoked 0x1009 urls
 issue aia-issuer 0x1010 intermediate
 "$openssl" x509 -req -in urls.csr -CA aia-issuer.pem -CAkey aia-issuer.key -set_serial 0x1011 \
     -days 3650 -sha256 -extfile ext.cnf -extensions urls -out aia-leaf.pem 2>/dev/null
+issue aia-parent 0x1012 intermediate
+"$openssl" x509 -req -in aia-issuer.csr -CA aia-parent.pem -CAkey aia-parent.key -set_serial 0x1013 \
+    -days 3650 -sha256 -extfile ext.cnf -extensions cross -out aia-cross.pem 2>/dev/null
 
 # Status database: leaf is good, other was revoked for key compromise on
 # 2026-10-01, and so was urls-revoked; stray is absent and therefore unknown.
@@ -162,7 +169,7 @@ done
 # The request openssl builds for leaf, to compare with ours.
 cp good.req request.der
 
-for cert in ca leaf other stray must-staple urls indirect urls-revoked aia-issuer aia-leaf; do
+for cert in ca leaf other stray must-staple urls indirect urls-revoked aia-issuer aia-leaf aia-parent aia-cross; do
     "$openssl" x509 -in "$cert.pem" -outform DER -out "$cert.der"
     cp "$cert.der" "$out/ocsp-$cert.der"
 done

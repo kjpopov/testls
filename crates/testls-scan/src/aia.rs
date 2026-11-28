@@ -1,6 +1,6 @@
 //! Bounded AIA issuer discovery on a temporary copy of the presented chain.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque, btree_map::Entry};
 
 use testls_checks::{TrustStore, is_trusted, issuer_urls, signs_certificate};
 use testls_probe::{Fetcher, Transport};
@@ -74,7 +74,7 @@ async fn discover<F: Future<Output = Result<Vec<u8>, String>> + Send>(
     let mut candidates = sent.to_vec();
     let mut queue = VecDeque::from([0]);
     let mut visited = vec![0];
-    let mut tried = Vec::new();
+    let mut replies = BTreeMap::new();
     while let Some(i) = queue.pop_front() {
         // Process already-sent issuers too: a server can omit a higher intermediate.
         for (j, ca) in sent.iter().enumerate().take(MAX_PRESENTED).skip(1) {
@@ -91,28 +91,33 @@ async fn discover<F: Future<Output = Result<Vec<u8>, String>> + Send>(
             }
         };
         for url in urls {
-            if tried.contains(&url) {
-                continue;
-            }
-            if tried.len() == MAX_URLS {
-                result.detail = "issuer URL limit reached".into();
-                return result;
-            }
-            tried.push(url.clone());
-            result.attempted += 1;
-            match get(url).await {
-                Err(e) => result.detail = e,
-                Ok(body) if !signs_certificate(&body, &candidates[i]) => {
+            // A shared URL may supply the issuer of a later child even when
+            // its bytes did not sign the first certificate that advertised it.
+            let reply = match replies.entry(url) {
+                Entry::Occupied(entry) => entry.into_mut(),
+                Entry::Vacant(entry) if result.attempted < MAX_URLS => {
+                    result.attempted += 1;
+                    let reply = get(entry.key().clone()).await;
+                    entry.insert(reply)
+                }
+                Entry::Vacant(_) => {
+                    result.detail = "issuer URL limit reached".into();
+                    continue;
+                }
+            };
+            match &*reply {
+                Err(e) => result.detail.clone_from(e),
+                Ok(body) if !signs_certificate(body, &candidates[i]) => {
                     result.detail =
                         "response is not a single DER CA that signed the referring certificate"
                             .into();
                 }
-                Ok(body) if candidates.contains(&body) => {
+                Ok(body) if candidates.contains(body) => {
                     result.detail = "issuer already available".into();
                 }
                 Ok(body) => {
                     queue.push_back(candidates.len());
-                    candidates.push(body);
+                    candidates.push(body.clone());
                     result.added += 1;
                     if is_trusted(&candidates, now, store) {
                         result.trusted = Some(true);
@@ -130,6 +135,32 @@ async fn discover<F: Future<Output = Result<Vec<u8>, String>> + Send>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The same URL on the leaf and a cross-signed intermediate is fetched
+    /// once. Its response signs only the intermediate and completes the path.
+    #[tokio::test]
+    async fn shared_location_is_rechecked() {
+        let sent = [
+            include_bytes!("../../testls-checks/src/testdata/ocsp-aia-leaf.der").to_vec(),
+            include_bytes!("../../testls-checks/src/testdata/ocsp-aia-cross.der").to_vec(),
+        ];
+        let parent = include_bytes!("../../testls-checks/src/testdata/ocsp-aia-parent.der");
+        let root = include_bytes!("../../testls-checks/src/testdata/ocsp-ca.der");
+        let store = TrustStore::from_certificates([root.as_slice()]).unwrap();
+        let now = crate::unix_now();
+        assert!(!is_trusted(&sent, now, &store));
+        let mut calls = 0;
+        let result = discover(&sent, &store, now, Some(false), |url| {
+            calls += 1;
+            assert_eq!(url, "http://ca.example.test/ca.der");
+            std::future::ready(Ok(parent.to_vec()))
+        })
+        .await;
+        assert_eq!(
+            (calls, result.attempted, result.added, result.trusted),
+            (1, 1, 1, Some(true))
+        );
+    }
 
     /// Missing issuer can complete the path but never become an anchor; a wrong CA cannot help.
     #[tokio::test]
