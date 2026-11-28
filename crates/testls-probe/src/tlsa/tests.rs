@@ -185,3 +185,61 @@ async fn signed_zone_and_modified_data() {
         }
     }
 }
+
+/// A late TLSA answer followed by a silent DNSKEY query shares the original deadline.
+#[tokio::test]
+async fn validation_shares_initial_deadline() {
+    let sock = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let dns = LookupDns::Udp(sock.local_addr().unwrap());
+    let zone = Name::from_ascii("example.org.").unwrap();
+    let owner = Name::from_ascii("_8443._tcp.example.org.").unwrap();
+    let key = Ed25519SigningKey::from_pkcs8(&Ed25519SigningKey::generate_pkcs8().unwrap()).unwrap();
+    let tag = DNSKEY::from_key(&key.to_public_key().unwrap())
+        .calculate_key_tag()
+        .unwrap();
+    let records = signed(
+        Record::from_rdata(
+            owner.clone(),
+            60,
+            association(3, 0, 1, &[0; 32]).into_rdata(),
+        ),
+        &key,
+        &zone,
+        tag,
+    );
+    let serve = async {
+        let mut buf = [0; 4096];
+        let ready = tokio::time::Instant::now() + Duration::from_millis(1100);
+        loop {
+            let (len, peer) = sock.recv_from(&mut buf).await.unwrap();
+            let request = Message::from_vec(&buf[..len]).unwrap();
+            let q = &request.queries[0];
+            if q.query_type() == RecordType::DNSKEY {
+                assert_eq!(q.name(), &zone);
+                break;
+            }
+            assert_eq!((q.name(), q.query_type()), (&owner, RecordType::TLSA));
+            let mut reply = Message::new(request.metadata.id, MessageType::Response, OpCode::Query);
+            reply.metadata.recursion_available = true;
+            reply.add_query(q.clone()).add_answers(records.clone());
+            tokio::time::sleep_until(ready).await;
+            sock.send_to(&reply.to_vec().unwrap(), peer).await.unwrap();
+        }
+    };
+    let result = tokio::time::timeout(Duration::from_millis(2800), async {
+        tokio::join!(
+            lookup_tlsa(
+                Some("example.org"),
+                8443,
+                dns,
+                Duration::from_secs(2),
+                Some(LEAF)
+            ),
+            serve
+        )
+        .0
+    })
+    .await
+    .expect("validation must not start a second two-second budget");
+    assert_eq!(result, TlsaResult::Error("TLSA lookup timed out".into()));
+}

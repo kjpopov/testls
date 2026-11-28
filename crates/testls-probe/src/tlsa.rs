@@ -60,27 +60,35 @@ pub async fn lookup_tlsa(
     if domain.parse::<IpAddr>().is_ok() {
         return TlsaResult::NoName;
     }
-    if domain.split('.').any(|s| {
-        s.is_empty()
-            || s.starts_with('-')
-            || s.ends_with('-')
-            || !s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    }) {
+    if domain.len() > 253
+        || domain.split('.').any(|s| {
+            s.is_empty()
+                || s.starts_with('-')
+                || s.ends_with('-')
+                || !s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
         return TlsaResult::Error("invalid DNS service identity".into());
     }
     let Ok(query) = Name::from_ascii(format!("_{port}._tcp.{domain}.")) else {
         return TlsaResult::Error("invalid TLSA owner name".into());
     };
-    let resolver = dns.builder(budget).and_then(|mut builder| {
-        builder.options_mut().validate = true;
-        builder.build()
-    });
-    match resolver {
-        Err(e) => TlsaResult::Error(e.to_string()),
-        Ok(resolver) => tokio::time::timeout(budget, lookup(&resolver, query, leaf))
-            .await
-            .unwrap_or_else(|_| TlsaResult::Error("TLSA lookup timed out".into())),
-    }
+    tokio::time::timeout(budget, async {
+        // System resolver setup reads files or the registry synchronously. A slow
+        // configuration read must not hold the scan or restart its DNS budget.
+        let setup = tokio::task::spawn_blocking(move || {
+            let mut builder = dns.builder(budget)?;
+            builder.options_mut().validate = true;
+            builder.build()
+        });
+        match setup.await {
+            Ok(Ok(resolver)) => lookup(&resolver, query, leaf).await,
+            Ok(Err(e)) => TlsaResult::Error(e.to_string()),
+            Err(_) => TlsaResult::Error("TLSA resolver setup failed".into()),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| TlsaResult::Error("TLSA lookup timed out".into()))
 }
 
 /// Query a fully qualified service owner; negative answers carry no trust claim.
