@@ -41,6 +41,15 @@ pub struct KeyExchangeSection {
     pub outcome: Result<KeyExchangeResult, String>,
 }
 
+/// Path-building results using the same presented chain, time and verification policy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrustComparison {
+    /// Result for the selected primary store (`None` means not evaluated).
+    pub primary: Option<bool>,
+    /// Results for the named stores in lexical name order.
+    pub bundles: std::collections::BTreeMap<String, Option<bool>>,
+}
+
 /// The certificate chain presented in a full handshake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CertificateSection {
@@ -51,6 +60,8 @@ pub struct CertificateSection {
     /// Stapled OCSP response: `None` when nothing was stapled, otherwise the
     /// verified status or why the response is invalid.
     pub ocsp: Option<Result<OcspStatus, String>>,
+    /// Optional comparison of certificate paths against named trust stores.
+    pub trust_comparison: Option<TrustComparison>,
 }
 
 /// Renders the target, resolved address, and SNI name.
@@ -188,6 +199,17 @@ pub fn certificate(section: &Result<CertificateSection, String>, paint: Painter)
         }
     }
     let _ = writeln!(out, "  OCSP     {}", ocsp_line(chain.ocsp.as_ref(), paint));
+    if let Some(comparison) = &chain.trust_comparison {
+        let label = |trusted| match trusted {
+            Some(true) => "trusted",
+            Some(false) => "not trusted",
+            None => "not evaluated",
+        };
+        let _ = writeln!(out, "  Primary path: {}", label(comparison.primary));
+        for (name, trusted) in &comparison.bundles {
+            let _ = writeln!(out, "  Bundle {}: {}", printable(name), label(*trusted));
+        }
+    }
     out
 }
 
@@ -787,6 +809,7 @@ mod tests {
                 Err("bad".into()),
             ],
             ocsp: None,
+            trust_comparison: None,
         });
         assert_eq!(
             certificate(&section, PLAIN),
@@ -810,9 +833,14 @@ mod tests {
                 scts: None,
             })],
             ocsp: None,
+            trust_comparison: Some(TrustComparison {
+                primary: Some(false),
+                bundles: [("fleet".into(), Some(true)), ("other".into(), None)].into(),
+            }),
         });
         let out = certificate(&unreadable, PLAIN);
         assert!(out.contains("     SCTs    unreadable\n"), "{out}");
+        assert!(out.contains("  Primary path: not trusted\n  Bundle fleet: trusted\n  Bundle other: not evaluated\n"), "{out}");
         assert!(!out.contains("names"), "{out}");
     }
 

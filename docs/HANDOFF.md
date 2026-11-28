@@ -160,7 +160,10 @@ if `gh` is allowed); update it when a session ends.
 
 - PKI (#115): `testls-checks/src/chain_order.rs` checks only the list as sent.
   `cert.chain_order` is informational; it does not change trust or grading.
-  AIA fetching, named PEM stores and opt-in CAA/TLSA lookups remain open.
+  Merged in #207. Named PEM bundles (`--compare-ca NAME=FILE`) now report
+  path-building results alongside the primary store in text and JSON; see
+  `crates/testls/tests/servers.rs::compare_named_ca_paths` for the primary-store isolation test.
+  AIA fetching and opt-in CAA/TLSA lookups remain open.
 
 - Local fixture cross-check (2026-11-10, branch `docs/local-fixture-audit`
   from merged PR #159 at `2f61b5c`): maintainer authorized local scans with

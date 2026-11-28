@@ -5,9 +5,8 @@ use testls_checks::{
     Finding, PolicyInput, RevocationCheck, Severity, TrustStore, Vulnerability,
     assess_vulnerabilities, baseline_findings, certificate_findings, cipher_findings,
     describe_certificate, details_findings, http_extra_findings, http_findings,
-    intolerance_findings, is_trusted, key_exchange_findings, ocsp_findings, policy_findings,
-    revocation_findings, revocation_urls, trust_findings, verify_ocsp_response,
-    vulnerability_findings,
+    intolerance_findings, key_exchange_findings, ocsp_findings, policy_findings,
+    revocation_findings, revocation_urls, verify_ocsp_response, vulnerability_findings,
 };
 use testls_probe::{
     CipherResult, Fetcher, HandshakeDetails, HttpResponse, Intolerance, KeyExchangeResult,
@@ -15,7 +14,7 @@ use testls_probe::{
     fetch_certificates, fetch_http_headers, probe_details, probe_features, probe_intolerance,
     probe_key_exchange, probe_tls_upgrade,
 };
-use testls_report::text::{CertificateSection, CipherSection, KeyExchangeSection};
+use testls_report::text::{CertificateSection, CipherSection, KeyExchangeSection, TrustComparison};
 use testls_wire::ProtocolVersion;
 
 use crate::{Event, OnEvent, Options, unix_now};
@@ -240,6 +239,7 @@ pub(crate) async fn certificate_section(
     sni: Option<&str>,
     host: &str,
     store: &TrustStore,
+    compare_roots: &std::collections::BTreeMap<String, TrustStore>,
 ) -> CertificateOutcome {
     let chain = match fetch_certificates(transport, sni).await {
         Ok(chain) => chain,
@@ -261,14 +261,30 @@ pub(crate) async fn certificate_section(
             "handshake signature not verified: scheme or key not supported",
         ));
     }
-    if store.is_public() && is_trusted(&chain.certificates, now, store) {
+    let path = store.check_path(&chain.certificates, now);
+    let primary = path.as_ref().map(Result::is_ok);
+    if store.is_public() && primary == Some(true) {
         findings.extend(baseline_findings(&chain.certificates));
     }
-    findings.extend(trust_findings(&chain.certificates, now, store));
+    findings.extend(path.and_then(Result::err));
     let ocsp_response = chain.ocsp_response.as_deref();
     findings.extend(ocsp_findings(&chain.certificates, ocsp_response, now));
     let ocsp = ocsp_response.map(|der| verify_ocsp_response(der, &chain.certificates, now));
     let section = CertificateSection {
+        trust_comparison: (!compare_roots.is_empty()).then(|| TrustComparison {
+            primary,
+            bundles: compare_roots
+                .iter()
+                .map(|(name, roots)| {
+                    (
+                        name.clone(),
+                        roots
+                            .check_path(&chain.certificates, now)
+                            .map(|r| r.is_ok()),
+                    )
+                })
+                .collect(),
+        }),
         version: chain.version,
         certificates: chain
             .certificates

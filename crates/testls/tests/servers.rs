@@ -413,6 +413,80 @@ fn untrusted_certificate() {
     assert_eq!(s.code, 1);
 }
 
+/// Comparing a fixture CA and an unrelated CA neither grants primary trust
+/// nor adds findings for the rejected bundle.
+#[test]
+#[ignore = "needs tests/servers running"]
+fn compare_named_ca_paths() {
+    const OTHER: &str = concat!(
+        "other=",
+        env!("CARGO_MANIFEST_DIR"),
+        "/../testls-checks/src/testdata/trust-root.pem"
+    );
+    let fixture = format!("fixture={CA_FILE}");
+    let args = [
+        "--profile",
+        "quick",
+        "--starttls",
+        "smtp",
+        "--format",
+        "json",
+        "--sni",
+        "localhost",
+    ];
+    let run = |extras: &[&str]| {
+        let scan = scan("127.0.0.1:14425", &[args.as_slice(), extras].concat());
+        let json: serde_json::Value = serde_json::from_str(&scan.stdout).unwrap();
+        (scan.code, json)
+    };
+    for primary in [false, true] {
+        let mut extra = Vec::new();
+        if primary {
+            extra.extend(["--ca-file", CA_FILE]);
+        }
+        let (code, baseline) = run(&extra);
+        assert!(baseline["certificate"].get("trust_comparison").is_none());
+        extra.extend(["--compare-ca", OTHER, "--compare-ca", &fixture]);
+        let (compared_code, compared) = run(&extra);
+        assert_eq!(
+            compared["certificate"]["trust_comparison"],
+            serde_json::json!({
+                "primary": primary, "bundles": {"fixture": true, "other": false}
+            })
+        );
+        assert_eq!(compared_code, code);
+        assert_eq!(compared["grade"], baseline["grade"]);
+        assert_eq!(compared["findings"], baseline["findings"]);
+    }
+}
+
+/// Bad labels, duplicate labels and unreadable files fail before any scan.
+#[test]
+fn invalid_compare_ca_is_scan_error() {
+    let valid = format!("test={CA_FILE}");
+    for (labels, expected) in [
+        (vec!["missingseparator"], "expected NAME=FILE"),
+        (vec!["=file"], "bundle name"),
+        (vec!["bad name=file"], "bundle name"),
+        (vec!["name="], "file path is empty"),
+        (vec!["test=/nonexistent/roots.pem"], "cannot load"),
+        (
+            vec![valid.as_str(), valid.as_str()],
+            "duplicate --compare-ca name",
+        ),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_testls"))
+            .arg("127.0.0.1:1")
+            .args(labels.into_iter().flat_map(|arg| ["--compare-ca", arg]))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert_eq!(out.stdout, [] as [u8; 0]);
+        let error = String::from_utf8(out.stderr).unwrap();
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// An unreadable `--ca-file` is a scan error (exit code 2), reported before
 /// any connection is made.
 #[test]

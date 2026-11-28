@@ -108,6 +108,8 @@ per target, in scan order. This page describes schema version **2**.
 | `chain[].scts` | integer | Number of embedded Certificate Transparency timestamps; absent when the SCT list cannot be read |
 | `chain[].error` | string | Only for a certificate that cannot be parsed; the other fields are then absent |
 | `ocsp` | object or null | Stapled OCSP response for the leaf; `null` on error |
+| `trust_comparison.primary` | boolean or null | Path to the selected primary roots; `null` when the leaf cannot be evaluated |
+| `trust_comparison.bundles` | object | Named PEM bundle to path result (`true`, `false` or `null`), evaluated independently |
 | `ocsp.stapled` | boolean | The server stapled a response |
 | `ocsp.status` | string or null | `good`, `revoked`, `unknown`, or `invalid`; `null` when not stapled |
 | `ocsp.produced_at` | integer | When the response was signed, Unix time; only for a verified response |
@@ -117,6 +119,10 @@ per target, in scan order. This page describes schema version **2**.
 | `ocsp.revocation_reason` | string | Only when `revoked` with a reason: RFC 5280 `CRLReason` name, e.g. `"keyCompromise"` |
 | `ocsp.error` | string | Only when `invalid`: why the response failed to parse or verify |
 | `error` | string | Only when the chain could not be retrieved; `chain` is then empty |
+
+`trust_comparison` is present only when comparison stores were supplied and a
+chain was retrieved. Path results use the same leaf-validity clamping as the
+primary trust check; they exclude hostname matching and revocation.
 
 An informational `cert.chain_order` finding identifies a certificate whose
 signature verifies with a nonadjacent issuer in `chain`, but not with the next

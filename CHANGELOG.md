@@ -8,6 +8,9 @@ All notable changes to `testls` are listed here. The format follows
 
 ### Added
 
+- `--compare-ca NAME=FILE` compares a chain against additional named PEM
+  bundles in text and JSON. Only the primary store affects findings and grading.
+  Rust callers constructing `CertificateSection` literals can set `trust_comparison: None`.
 - `cert.chain_order` identifies a misplaced issuer in the certificate list as
   sent. The informational finding is independent of trust and the scan grade.
 - [Browser capture viewer](docs/usage.md#browser-build): inspect visible TLS hellos

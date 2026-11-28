@@ -217,6 +217,9 @@ struct GroupJson {
 /// Certificate chain result.
 #[derive(Debug, Serialize)]
 struct CertificateJson<'a> {
+    /// Path-building results when additional stores were requested.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    trust_comparison: Option<TrustComparisonJson<'a>>,
     /// Version of the handshake that fetched the chain, or `null`.
     protocol: Option<String>,
     /// Certificates, leaf first.
@@ -227,6 +230,15 @@ struct CertificateJson<'a> {
     /// Error message when the chain could not be retrieved.
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<&'a str>,
+}
+
+/// Primary and named path-building results; null means no evaluable leaf.
+#[derive(Debug, Serialize)]
+struct TrustComparisonJson<'a> {
+    /// Path result for the primary trust store.
+    primary: Option<bool>,
+    /// Path result for each named bundle.
+    bundles: &'a BTreeMap<String, Option<bool>>,
 }
 
 /// Stapled OCSP response for the leaf certificate.
@@ -711,6 +723,13 @@ fn key_exchange(section: &KeyExchangeSection) -> KeyExchangeJson {
 fn certificate(section: &Result<CertificateSection, String>) -> CertificateJson<'_> {
     match section {
         Ok(chain) => CertificateJson {
+            trust_comparison: chain
+                .trust_comparison
+                .as_ref()
+                .map(|c| TrustComparisonJson {
+                    primary: c.primary,
+                    bundles: &c.bundles,
+                }),
             protocol: Some(chain.version.to_string()),
             chain: chain
                 .certificates
@@ -742,6 +761,7 @@ fn certificate(section: &Result<CertificateSection, String>) -> CertificateJson<
             error: None,
         },
         Err(e) => CertificateJson {
+            trust_comparison: None,
             protocol: None,
             chain: Vec::new(),
             ocsp: None,
@@ -960,10 +980,9 @@ mod tests {
         serde_json::from_str(&out).unwrap()
     }
 
-    /// A full report maps every section onto the documented schema.
-    #[test]
-    fn full_report() {
-        let protocols = [
+    /// Example protocol results covering the three support states.
+    fn protocol_examples() -> [ProtocolResult; 3] {
+        [
             ProtocolResult {
                 version: ProtocolVersion::TLS13,
                 support: ProtocolSupport::Supported,
@@ -976,7 +995,13 @@ mod tests {
                 version: ProtocolVersion::SSL3,
                 support: ProtocolSupport::Error("timed out".into()),
             },
-        ];
+        ]
+    }
+
+    /// A full report maps every section onto the documented schema.
+    #[test]
+    fn full_report() {
+        let protocols = protocol_examples();
         let ciphers = [
             CipherSection {
                 version: ProtocolVersion::TLS13,
@@ -1008,6 +1033,7 @@ mod tests {
                 Err("bad".into()),
             ],
             ocsp: None,
+            trust_comparison: None,
         });
         let report = Report {
             target: "localhost:443",
