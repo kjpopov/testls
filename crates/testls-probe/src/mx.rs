@@ -4,9 +4,8 @@
 use std::fmt;
 use std::time::Duration;
 
+use crate::dns::{LookupDns, no_records};
 use hickory_resolver::TokioResolver;
-use hickory_resolver::net::{DnsError, NetError, NoRecords};
-use hickory_resolver::proto::op::ResponseCode;
 use hickory_resolver::proto::rr::{Name, RData};
 
 /// Error from an MX lookup.
@@ -51,11 +50,8 @@ impl MxResolver {
     /// Returns [`MxError::Config`] when the system configuration cannot be
     /// read.
     pub fn system(timeout: Duration) -> Result<Self, MxError> {
-        let mut builder =
-            TokioResolver::builder_tokio().map_err(|e| MxError::Config(e.to_string()))?;
-        builder.options_mut().timeout = timeout;
-        let inner = builder
-            .build()
+        let inner = LookupDns::System
+            .build(timeout)
             .map_err(|e| MxError::Config(e.to_string()))?;
         Ok(Self { inner })
     }
@@ -67,22 +63,8 @@ impl MxResolver {
     /// # Errors
     /// Returns [`MxError::Config`] when the resolver cannot be built.
     pub fn with_server(server: std::net::SocketAddr, timeout: Duration) -> Result<Self, MxError> {
-        use hickory_resolver::config::{NameServerConfig, ResolveHosts, ResolverConfig};
-        use hickory_resolver::net::runtime::TokioRuntimeProvider;
-
-        let mut name_server = NameServerConfig::udp(server.ip());
-        for connection in &mut name_server.connections {
-            connection.port = server.port();
-        }
-        let config = ResolverConfig::from_name_servers(vec![name_server]);
-        let mut builder =
-            TokioResolver::builder_with_config(config, TokioRuntimeProvider::default());
-        builder.options_mut().timeout = timeout;
-        builder.options_mut().attempts = 1;
-        builder.options_mut().cache_size = 0;
-        builder.options_mut().use_hosts_file = ResolveHosts::Never;
-        let inner = builder
-            .build()
+        let inner = LookupDns::Udp(server)
+            .build(timeout)
             .map_err(|e| MxError::Config(e.to_string()))?;
         Ok(Self { inner })
     }
@@ -118,17 +100,6 @@ impl MxResolver {
     }
 }
 
-/// Whether `e` is an empty answer for an existing name (NODATA).
-fn no_records(e: &NetError) -> bool {
-    matches!(
-        e,
-        NetError::Dns(DnsError::NoRecordsFound(NoRecords {
-            response_code: ResponseCode::NoError,
-            ..
-        }))
-    )
-}
-
 /// Turns `(preference, exchange)` records into the host list described at
 /// [`MxResolver::lookup`].
 fn exchanges(domain: &str, mut records: Vec<(u16, Name)>) -> Result<Vec<String>, MxError> {
@@ -162,7 +133,7 @@ fn exchanges(domain: &str, mut records: Vec<(u16, Name)>) -> Result<Vec<String>,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hickory_resolver::proto::op::{Message, MessageType, OpCode, Query};
+    use hickory_resolver::proto::op::{Message, MessageType, OpCode, Query, ResponseCode};
     use hickory_resolver::proto::rr::Record;
     use hickory_resolver::proto::rr::rdata::{CNAME, MX};
     use std::net::SocketAddr;

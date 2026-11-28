@@ -14,7 +14,8 @@ use testls_checks::{
     group_severity, parse_hsts, revocation_reason_name,
 };
 use testls_probe::{
-    CipherOrder, HandshakeDetails, HttpResponse, Intolerance, ProtocolResult, ProtocolSupport,
+    CaaResult, CipherOrder, HandshakeDetails, HttpResponse, Intolerance, ProtocolResult,
+    ProtocolSupport,
 };
 
 use crate::text::{
@@ -47,6 +48,8 @@ pub struct Report<'a> {
     pub post_quantum: &'a PostQuantum,
     /// Certificate chain, or why it could not be retrieved.
     pub certificate: &'a Result<CertificateSection, String>,
+    /// CAA observation, omitted unless requested.
+    pub caa: Option<&'a CaaResult>,
     /// Reply to `GET /`, or why it could not be fetched.
     pub http: &'a Result<HttpResponse, String>,
     /// Revocation checks against the issuer's services, or why they could
@@ -97,6 +100,9 @@ struct Document<'a> {
     post_quantum: PostQuantumJson,
     /// Certificate chain result.
     certificate: CertificateJson<'a>,
+    /// Current CAA issuance policy, not a certificate trust verdict.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    caa: Option<CaaJson<'a>>,
     /// HTTP security headers result.
     http: HttpJson<'a>,
     /// Revocation check result, or `null` when not requested.
@@ -113,6 +119,33 @@ struct Document<'a> {
     findings: Vec<FindingJson<'a>>,
     /// Suppressed findings, most severe first.
     suppressed: Vec<SuppressedJson<'a>>,
+}
+
+/// Distinguishes a negative CAA result from missing evidence.
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum CaaJson<'a> {
+    Found {
+        owner: &'a str,
+        records: &'a [String],
+    },
+    Absent,
+    NoName,
+    Error {
+        error: &'a str,
+    },
+}
+
+impl<'a> From<&'a CaaResult> for CaaJson<'a> {
+    /// Borrows the optional evidence without changing its representation.
+    fn from(result: &'a CaaResult) -> Self {
+        match result {
+            CaaResult::Found { owner, records } => Self::Found { owner, records },
+            CaaResult::Absent => Self::Absent,
+            CaaResult::NoName => Self::NoName,
+            CaaResult::Error(error) => Self::Error { error },
+        }
+    }
 }
 
 /// Name and version of the producing tool.
@@ -520,6 +553,7 @@ pub fn render(report: &Report<'_>) -> String {
         key_exchange: report.key_exchange.iter().map(key_exchange).collect(),
         post_quantum: post_quantum(report.post_quantum),
         certificate: certificate(report.certificate),
+        caa: report.caa.map(Into::into),
         http: http(report.http),
         revocation: report.revocation.map(revocation),
         vulnerabilities: report.vulnerabilities.iter().map(vulnerability).collect(),
@@ -1047,6 +1081,7 @@ mod tests {
             certificate: &certificate,
             http: &Err("reset".into()),
             revocation: None,
+            caa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1149,6 +1184,7 @@ mod tests {
             certificate: &certificate,
             http: &http,
             revocation: None,
+            caa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1212,6 +1248,7 @@ mod tests {
             certificate: &certificate,
             http: &http,
             revocation: None,
+            caa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1268,6 +1305,7 @@ mod tests {
             certificate: &certificate,
             http: &http,
             revocation: None,
+            caa: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),

@@ -21,8 +21,8 @@ use testls_checks::{
     post_quantum_readiness, protocol_findings,
 };
 use testls_probe::{
-    HandshakeDetails, HttpResponse, Intolerance, ProtocolResult, ProtocolSupport, Transport,
-    detect_protocols_with_limit, with_connection_delay,
+    CaaResult, HandshakeDetails, HttpResponse, Intolerance, LookupDns, ProtocolResult,
+    ProtocolSupport, Transport, detect_protocols_with_limit, lookup_caa, with_connection_delay,
 };
 use testls_report::Painter;
 use testls_report::text::{self, CertificateSection, CipherSection, KeyExchangeSection};
@@ -41,6 +41,8 @@ use sections::{
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Options {
+    /// Query CAA for the scan's DNS identity; disabled in all profiles by default.
+    pub caa: Option<LookupDns>,
     /// Named trust stores to compare with the primary store, without changing
     /// findings or grading. May be shared across targets; empty by default.
     pub compare_roots: std::sync::Arc<std::collections::BTreeMap<String, TrustStore>>,
@@ -76,6 +78,8 @@ pub enum Event<'a> {
     PostQuantum(&'a PostQuantum),
     /// Certificate chain, or why it could not be retrieved.
     Certificate(&'a Result<CertificateSection, String>),
+    /// Current CAA issuance policy observed via DNS (only when requested).
+    Caa(&'a CaaResult),
     /// Revocation checks, or why they could not run.
     Revocation(&'a Result<Vec<RevocationCheck>, String>),
     /// Reply to `GET /`, or why it could not be fetched.
@@ -100,6 +104,7 @@ impl Event<'_> {
             Self::KeyExchange(_) => "key_exchange",
             Self::PostQuantum(_) => "post_quantum",
             Self::Certificate(_) => "certificate",
+            Self::Caa(_) => "caa",
             Self::Revocation(_) => "revocation",
             Self::Http(_) | Self::HttpSkipped(_) => "http",
             Self::Vulnerabilities(_) => "vulnerabilities",
@@ -127,6 +132,7 @@ impl Event<'_> {
             Self::KeyExchange(s) => text::key_exchange(s, paint),
             Self::PostQuantum(pq) => text::post_quantum(pq, paint),
             Self::Certificate(c) => text::certificate(c, paint),
+            Self::Caa(c) => text::caa(c),
             Self::Revocation(r) => text::revocation(r, paint),
             Self::Http(h) => text::http(h, paint),
             Self::HttpSkipped(reason) => format!("HTTP headers: {reason}"),
@@ -180,6 +186,8 @@ pub struct Scan {
     pub post_quantum: PostQuantum,
     /// Certificate chain description, or why it could not be retrieved.
     pub certificate: Result<CertificateSection, String>,
+    /// Relevant CAA records for the DNS identity, when explicitly requested.
+    pub caa: Option<CaaResult>,
     /// DER certificate chain when it was retrieved.
     pub chain: Option<Vec<Vec<u8>>>,
     /// Revocation checks; `None` when not requested.
@@ -256,6 +264,14 @@ async fn scan_target(
     on_event(Event::Certificate(&certificate));
     findings.extend(cert_findings);
 
+    let caa = if let Some(dns) = options.caa {
+        let result = lookup_caa(sni, dns, transport.read_timeout).await;
+        on_event(Event::Caa(&result));
+        Some(result)
+    } else {
+        None
+    };
+
     let revocation = if options.revocation || options.profile.full() {
         let allow_private = options.revocation_allow_private;
         let (section, more) = revocation_section(&transport, chain.as_deref(), allow_private).await;
@@ -293,6 +309,7 @@ async fn scan_target(
         key_exchange,
         post_quantum,
         certificate,
+        caa,
         chain,
         revocation,
         http,

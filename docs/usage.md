@@ -89,6 +89,20 @@ testls --starttls xmpp --sni example.com xmpp.example.com
 testls --mx example.com
 ```
 
+## CAA issuance policy
+
+`testls --caa www.example.com` asks the system DNS resolver for current CAA
+records. It uses the SNI name (the target hostname by default), so an IP
+target needs `--sni NAME` for this lookup. Following RFC 8659 §3, it checks
+each name and then its parent, stopping at the first RRset or before the DNS
+root. An alias can supply the RRset; its parents are not searched.
+
+Text and JSON show the owner and all its CAA records. A lookup error or timeout
+is distinct from finding no records. The whole walk uses `--read-timeout`.
+These local DNS queries do not use the HTTP proxy or `--resolve`. No profile
+enables CAA by default. CAA describes issuance policy now, not when the
+presented certificate was issued; it changes neither trust, findings nor grade.
+
 ## Connection control
 
 `--delay 250ms` makes the scanner wait at least 250 milliseconds between

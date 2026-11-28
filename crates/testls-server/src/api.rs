@@ -397,6 +397,7 @@ fn finished(target: &str, scan: &testls_scan::Scan) -> Finished {
         certificate: &scan.certificate,
         http: &scan.http,
         revocation: scan.revocation.as_ref(),
+        caa: scan.caa.as_ref(),
         vulnerabilities: &scan.vulnerabilities,
         intolerance: &scan.intolerance,
         details: &scan.details,
