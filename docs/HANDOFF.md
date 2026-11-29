@@ -6,11 +6,14 @@ if `gh` is allowed); update it when a session ends.
 
 ## State (2026-11-29)
 
-- Package PR #200 merged; the maintainer confirmed publication. Next release:
-  v0.6.3. Its scope is listed in PLAN above the v0.7 monitoring sketch;
-  the native scan API example merged in #202. PR #203 merged the
-  per-target connection policy. Its review clarified that only client-side TCP
-  starts can be spaced through a proxy; see `docs/usage.md` and decision #112.
+- Release v0.6.3 is prepared on `chore/release-0.6.3` from main `430a90d`
+  (DTLS merged in #214, all required feature rows checked). The PLAN release
+  row stays open until the annotated tag's release workflow passes; the
+  packages follow-up then ticks it.
+- Package PR #200 merged; the maintainer confirmed publication of v0.6.2.
+- v0.6.3 also merged the native `testls-scan` API example (#202) and
+  per-target connection policy (#203); proxy spacing caveat in `docs/usage.md`
+  and decision #112.
 - Offline pcap import (#113): framing merged in #204; #205 added
   `testls_wire::pcap::inspect` and `testls pcap FILE`. CI, Coverage, Fuzz and
   cargo-deny passed on the #205 merge (`8edefb2`). #206 merged the local-file
