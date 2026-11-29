@@ -63,6 +63,8 @@ pub enum Http3Policy {
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Options {
+    /// Discover an HTTPS record and test ECH acceptance on the original TCP endpoint.
+    pub ech: Option<LookupDns>,
     /// Request a separate HTTP/3 exchange on the target's UDP port.
     pub http3: Http3Policy,
     /// Fetch public HTTP caIssuers intermediates for a separate path check.
@@ -116,6 +118,8 @@ pub enum Event<'a> {
     Http(&'a Result<HttpResponse, String>),
     /// Direct HTTP/3 exchange, independent of TCP Alt-Svc advertisements.
     Http3(testls_probe::Http3Result),
+    /// ECH advertisement and authenticated handshake evidence.
+    Ech(testls_probe::EchResult),
     /// Why HTTP headers were not fetched at all, such as STARTTLS.
     HttpSkipped(&'a str),
     /// Named vulnerability verdicts.
@@ -141,6 +145,7 @@ impl Event<'_> {
             Self::Revocation(_) => "revocation",
             Self::Http(_) | Self::HttpSkipped(_) => "http",
             Self::Http3(_) => "http3",
+            Self::Ech(_) => "ech",
             Self::Vulnerabilities(_) => "vulnerabilities",
             Self::Intolerance(_) => "intolerance",
             Self::Details(_) => "details",
@@ -171,6 +176,7 @@ impl Event<'_> {
             Self::Revocation(r) => text::revocation(r, paint),
             Self::Http(h) => text::http(h, paint),
             Self::Http3(result) => text::http3(result),
+            Self::Ech(result) => text::ech(result),
             Self::HttpSkipped(reason) => format!("HTTP headers: {reason}"),
             Self::Vulnerabilities(v) => text::vulnerabilities(v, paint),
             Self::Intolerance(i) => text::intolerance(i, paint),
@@ -234,6 +240,8 @@ pub struct Scan {
     pub http: Result<HttpResponse, String>,
     /// HTTP/3 exchange, present only when requested.
     pub http3: Option<testls_probe::Http3Result>,
+    /// ECH evidence, present only when requested.
+    pub ech: Option<testls_probe::EchResult>,
     /// Named vulnerability verdicts.
     pub vulnerabilities: Vec<Vulnerability>,
     /// `ClientHello` tolerance, or why it was not tested.
@@ -357,6 +365,7 @@ async fn scan_target(
     } else {
         None
     };
+    let ech = ech_section(&transport, sni, options.ech, store, on_event).await;
     findings.extend(policy_section(
         options,
         measured_parts,
@@ -380,12 +389,28 @@ async fn scan_target(
         revocation,
         http,
         http3,
+        ech,
         vulnerabilities,
         intolerance,
         details,
         grade,
         findings,
     })
+}
+
+/// Run an explicitly requested ECH check against the primary trust store.
+async fn ech_section(
+    transport: &Transport,
+    sni: Option<&str>,
+    dns: Option<LookupDns>,
+    store: &TrustStore,
+    on_event: &mut OnEvent<'_>,
+) -> Option<testls_probe::EchResult> {
+    let dns = dns?;
+    let roots = store.anchors().iter().cloned().collect();
+    let result = Box::pin(testls_probe::probe_ech(transport, sni, dns, roots)).await;
+    on_event(Event::Ech(result));
+    Some(result)
 }
 
 /// Sets `transport.host` to `sni` when the caller left it unset.

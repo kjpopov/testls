@@ -64,6 +64,11 @@ jobs:
         shell: bash
         run: scripts/gen-ocsp-fixtures.sh
       - run: cargo test --workspace --locked
+      - name: ECH handshake against Go's TLS implementation
+        if: runner.os == 'Linux'
+        run: |
+          cargo build -p testls --locked
+          TESTLS_BIN="$PWD/target/debug/testls" go test -v tests/servers/ech_test.go
 
   wasm:
     runs-on: ubuntu-latest

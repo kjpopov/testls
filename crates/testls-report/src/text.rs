@@ -382,6 +382,18 @@ pub fn tlsa(result: &TlsaResult) -> String {
     }
 }
 
+/// Shows DNS advertisements independently from authenticated ECH acceptance.
+#[must_use]
+pub fn ech(result: testls_probe::EchResult) -> String {
+    use testls_probe::EchResult as E;
+    match result {
+        E::Confirmed => "ECH: confirmed (authenticated handshake)\n".into(),
+        E::Advertised(reason) => format!("ECH: advertised, not confirmed ({reason})\n"),
+        E::NotAdvertised => "ECH: not advertised\n".into(),
+        E::Inconclusive(reason) => format!("ECH: inconclusive ({reason})\n"),
+    }
+}
+
 /// Escapes control characters (e.g. terminal escape sequences) in text
 /// taken from the scanned server so it is safe to print.
 fn printable(text: &str) -> String {

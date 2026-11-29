@@ -116,6 +116,23 @@ scan the observation does not affect findings, grade or exit status. No
 profile enables the check by default; it requires direct HTTPS and cannot
 be combined with `--proxy`, `--starttls` or `--mx`.
 
+## Check Encrypted Client Hello
+
+`testls --ech --format json example.com` looks up the HTTPS DNS record for
+the target's SNI name (on nonstandard ports, `_PORT._https.NAME`). An IP
+target needs `--sni NAME`. The lookup follows DNS aliases, but the handshake
+connects only to the original scan address and port. It uses the primary
+trust store, including `--ca-file` or `--system-roots` when selected.
+
+`confirmed` means a trusted TLS 1.3 handshake accepted ECH for the inner
+name. `advertised` means DNS published an ECH configuration but acceptance
+was not confirmed, including on timeout or certificate failure.
+`not_advertised` means no configuration was published in the service answer;
+`inconclusive` covers DNS failures or a missing name. The lookup uses the
+system resolver and does not assert DNSSEC validation. No profile enables
+this check; it requires direct HTTPS and does not change grading. Other
+parts of the normal scan can still send the SNI name in cleartext.
+
 ## CAA issuance policy
 
 `testls --caa www.example.com` asks the system DNS resolver for current CAA

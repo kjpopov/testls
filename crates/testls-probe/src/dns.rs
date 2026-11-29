@@ -60,3 +60,29 @@ pub(crate) fn no_records(e: &NetError) -> bool {
         }))
     )
 }
+
+/// Isolate synchronous OS configuration reads from Tokio shutdown. A read
+/// already in progress cannot be cancelled; it keeps its slot until it exits.
+/// Callers waiting for a free slot remain cancellable under the lookup deadline.
+pub(crate) async fn resolver_setup(
+    build: impl FnOnce() -> Result<TokioResolver, NetError> + Send + 'static,
+) -> Result<TokioResolver, String> {
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    let slot = SLOTS
+        .acquire()
+        .await
+        .expect("private semaphore never closed");
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("testls-resolver-setup".into())
+        .spawn(move || {
+            let _slot = slot;
+            if !tx.is_closed() {
+                let _ = tx.send(build());
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    rx.await
+        .map_err(|_| "resolver setup failed".to_owned())?
+        .map_err(|e| e.to_string())
+}

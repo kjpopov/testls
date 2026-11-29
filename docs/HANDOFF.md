@@ -176,7 +176,11 @@ if `gh` is allowed); update it when a session ends.
 - HTTP/3 (#114): `--http3` adds an authenticated `HEAD /` exchange to the
   normal scan; `testls http3` runs it on a UDP-only origin. `http.alt_svc`
   remains advertisement-only. Loopback QUIC integration: `crates/testls/tests/http3.rs`.
-  ECH detection is the next unchecked v0.6.3 item.
+  #212 merged at `f0746b8`; CI, Coverage, Fuzz and cargo-deny passed.
+- ECH (#114): `--ech` reports HTTPS DNS advertisements separately from trusted
+  TLS 1.3 acceptance for the original name and address. The loopback Go fixture
+  (`tests/servers/ech_test.go`) exercises accepted, stale, untrusted and absent
+  configurations. DTLS is the next unchecked v0.6.3 item.
 
 - Local fixture cross-check (2026-11-10, branch `docs/local-fixture-audit`
   from merged PR #159 at `2f61b5c`): maintainer authorized local scans with

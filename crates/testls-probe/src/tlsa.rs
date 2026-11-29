@@ -13,7 +13,7 @@ use hickory_resolver::{
 use ring::digest::{self, Digest};
 use x509_parser::parse_x509_certificate;
 
-use crate::dns::{LookupDns, no_records};
+use crate::dns::{LookupDns, no_records, resolver_setup};
 
 /// One TLSA record and, where applicable, its comparison against the observed leaf.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -88,32 +88,6 @@ pub async fn lookup_tlsa(
     })
     .await
     .unwrap_or_else(|_| TlsaResult::Error("TLSA lookup timed out".into()))
-}
-
-/// Isolate synchronous OS configuration reads from Tokio shutdown. A read
-/// already in progress cannot be cancelled; it keeps its slot until it exits.
-/// Callers waiting for a free slot remain cancellable under the lookup deadline.
-async fn resolver_setup(
-    build: impl FnOnce() -> Result<TokioResolver, NetError> + Send + 'static,
-) -> Result<TokioResolver, String> {
-    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
-    let slot = SLOTS
-        .acquire()
-        .await
-        .expect("private semaphore never closed");
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    std::thread::Builder::new()
-        .name("testls-resolver-setup".into())
-        .spawn(move || {
-            let _slot = slot;
-            if !tx.is_closed() {
-                let _ = tx.send(build());
-            }
-        })
-        .map_err(|e| e.to_string())?;
-    rx.await
-        .map_err(|_| "TLSA resolver setup failed".to_owned())?
-        .map_err(|e| e.to_string())
 }
 
 /// Query a fully qualified service owner; negative answers carry no trust claim.
