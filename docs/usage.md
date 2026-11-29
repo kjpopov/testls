@@ -104,7 +104,9 @@ authenticates the name or IP against the primary CA store, negotiates `h3`,
 and sends `HEAD /`. A final response, even 404, confirms HTTP/3. The
 `Alt-Svc` headers observed on TCP are separate advertisements: the check
 does not follow them or HTTP redirects. A timeout, certificate error, or QUIC
-handshake without a final HTTP response is **inconclusive**.
+handshake without a final HTTP response is **inconclusive**. The check also
+stops as inconclusive if it receives more than 1 MiB of UDP payloads across
+the handshake and all streams combined.
 
 The standalone command uses the first eligible target address and supports
 `--resolve`, `--sni`, `--source-ip`, `--ca-file` and `--system-roots`.

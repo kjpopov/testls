@@ -1,5 +1,7 @@
 //! One authenticated HTTP/3 `HEAD /` exchange on the target's UDP endpoint (RFC 9114).
 
+mod budget;
+
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     sync::Arc,
@@ -65,8 +67,24 @@ async fn exchange(
     } else {
         IpAddr::V6(Ipv6Addr::UNSPECIFIED)
     });
-    let mut endpoint =
-        Endpoint::client(SocketAddr::new(source, 0)).map_err(|_| "cannot bind UDP source")?;
+    let (endpoint, socket) = budget::LimitedSocket::bind(SocketAddr::new(source, 0))
+        .map_err(|_| "cannot bind UDP source")?;
+    let outcome = exchange_on(endpoint, transport, name, req, roots).await;
+    if socket.exhausted() {
+        Err("HTTP/3 receive limit reached")
+    } else {
+        outcome
+    }
+}
+
+/// Authenticate and request headers on a dedicated input-limited endpoint.
+async fn exchange_on(
+    mut endpoint: Endpoint,
+    transport: &Transport,
+    name: &str,
+    req: http::Request<()>,
+    roots: RootCertStore,
+) -> Result<u16, &'static str> {
     let mut tls =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_protocol_versions(&[&rustls::version::TLS13])
