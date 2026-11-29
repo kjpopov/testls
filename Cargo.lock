@@ -2362,7 +2362,7 @@ dependencies = [
 
 [[package]]
 name = "testls"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anstyle-query",
  "bytes",
@@ -2392,7 +2392,7 @@ dependencies = [
 
 [[package]]
 name = "testls-checks"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "ring",
  "rustls-native-certs",
@@ -2407,11 +2407,11 @@ dependencies = [
 
 [[package]]
 name = "testls-data"
-version = "0.6.2"
+version = "0.6.3"
 
 [[package]]
 name = "testls-probe"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "bytes",
  "futures-util",
@@ -2435,7 +2435,7 @@ dependencies = [
 
 [[package]]
 name = "testls-report"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2446,7 +2446,7 @@ dependencies = [
 
 [[package]]
 name = "testls-scan"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "testls-checks",
  "testls-data",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "testls-server"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "axum",
  "futures-util",
@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "testls-wasm"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "js-sys",
  "testls-wire",
@@ -2485,7 +2485,7 @@ dependencies = [
 
 [[package]]
 name = "testls-wire"
-version = "0.6.2"
+version = "0.6.3"
 
 [[package]]
 name = "thiserror"
