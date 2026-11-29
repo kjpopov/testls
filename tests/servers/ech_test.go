@@ -82,7 +82,7 @@ func resolver(t *testing.T, owner string, config []byte) string {
 	return sock.LocalAddr().String()
 }
 
-// TestECH compares a trusted acceptance, a stale key, an untrusted leaf and a non-advertising origin.
+// TestECH distinguishes authenticated acceptance from a DNS advertisement against a real TLS server.
 func TestECH(t *testing.T) {
 	bin := os.Getenv("TESTLS_BIN")
 	if bin == "" {
@@ -101,9 +101,11 @@ func TestECH(t *testing.T) {
 	t.Cleanup(srv.Close)
 	addr := srv.Listener.Addr().String()
 	_, port, _ := net.SplitHostPort(addr)
-	owner := "_" + port + "._https.inner.example.org"
-	run := func(dns string, trusted bool) (map[string]any, int) {
-		args := []string{addr, "--sni", "inner.example.org", "--profile", "quick", "--format", "json", "--read-timeout", "2"}
+	const inner = "inner.example.org"
+	owner := func(name string) string { return "_" + port + "._https." + name }
+	run := func(t *testing.T, name, dns string, trusted bool) (map[string]any, int) {
+		t.Helper()
+		args := []string{addr, "--sni", name, "--profile", "quick", "--format", "json", "--read-timeout", "2"}
 		if trusted {
 			args = append(args, "--ca-file", filepath.Join(dir, "ca.pem"))
 		}
@@ -123,16 +125,26 @@ func TestECH(t *testing.T) {
 		}
 		return report, cmd.ProcessState.ExitCode()
 	}
-	baseline, code := run("", true)
+	baseline, code := run(t, inner, "", true)
 	if _, ok := baseline["ech"]; ok {
 		t.Fatal("ECH enabled by default")
 	}
 	t.Run("silent DNS", func(t *testing.T) {
 		// The fixture will ignore requests because this is not the queried owner.
-		report, rc := run(resolver(t, "unrelated.test", nil), true)
+		report, rc := run(t, inner, resolver(t, "unrelated.test", nil), true)
 		e, ok := report["ech"].(map[string]any)
 		if !ok || e["status"] != "inconclusive" || rc != code || !reflect.DeepEqual(report["grade"], baseline["grade"]) || !reflect.DeepEqual(report["findings"], baseline["findings"]) {
 			t.Fatalf("unexpected result for DNS timeout: %v (exit %d)", e, rc)
+		}
+	})
+	t.Run("wrong inner name", func(t *testing.T) {
+		// The certificate covers the outer public name and the CA is trusted.
+		// Only the requested inner identity is missing from the certificate.
+		const wrong = "other.example.org"
+		report, _ := run(t, wrong, resolver(t, owner(wrong), key.Config), true)
+		e, ok := report["ech"].(map[string]any)
+		if !ok || e["status"] != "advertised" {
+			t.Fatalf("expected advertisement without authenticated acceptance, got %v", e)
 		}
 	})
 	for _, tc := range []struct {
@@ -142,7 +154,7 @@ func TestECH(t *testing.T) {
 		status  string
 	}{{"accepted", key.Config, true, "confirmed"}, {"stale key", configKey(t).Config, true, "advertised"}, {"untrusted", key.Config, false, "advertised"}, {"absent", nil, true, "not_advertised"}} {
 		t.Run(tc.name, func(t *testing.T) {
-			report, rc := run(resolver(t, owner, tc.cfg), tc.trusted)
+			report, rc := run(t, inner, resolver(t, owner(inner), tc.cfg), tc.trusted)
 			e, ok := report["ech"].(map[string]any)
 			if !ok || e["status"] != tc.status {
 				t.Fatalf("want %s, got %v", tc.status, e)
