@@ -125,11 +125,11 @@ connects only to the original scan address and port. It uses the primary
 trust store, including `--ca-file` or `--system-roots` when selected.
 
 `confirmed` means a trusted TLS 1.3 handshake accepted ECH for the inner
-name. `advertised` means DNS published an ECH configuration but acceptance
-was not confirmed, including on timeout or certificate failure.
+name. If DNS publishes a configuration but the TLS handshake times out or
+certificate verification fails, the result stays `advertised`.
 `not_advertised` means no configuration was published in the service answer;
-`inconclusive` covers DNS failures or a missing name. The lookup uses the
-system resolver and does not assert DNSSEC validation. No profile enables
+`inconclusive` covers a DNS lookup timeout, another DNS failure, or a missing
+name. The lookup uses the system resolver and does not assert DNSSEC validation. No profile enables
 this check; it requires direct HTTPS and does not change grading. Other
 parts of the normal scan can still send the SNI name in cleartext.
 

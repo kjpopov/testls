@@ -182,14 +182,13 @@ fn select<'a>(mut owner: &'a Name, answers: &'a [Record], port: u16) -> Result<B
     Err(EchResult::Inconclusive("CNAME limit reached"))
 }
 
-/// Apply mandatory and ALPN constraints for the offered TCP protocols. Hints
-/// cannot reroute this scan. An alternate port is a different endpoint.
+/// RFC 9460 §7.1.2: use the service ALPN set to select the transport, then
+/// offer every supported protocol for that transport at the pinned endpoint.
 fn protocols(svc: &SVCB, port: u16) -> Option<Vec<Vec<u8>>> {
     use SvcParamKey as K;
     let params = &svc.svc_params;
-    let default_alpn = !params.iter().any(|(k, _)| *k == K::NoDefaultAlpn);
-    let mut http1 = default_alpn;
-    let mut h2 = false;
+    // HTTP/1.1 is the HTTPS default unless no-default-alpn suppresses it.
+    let mut tcp_eligible = !params.iter().any(|(k, _)| *k == K::NoDefaultAlpn);
     for (_, v) in params {
         match v {
             SvcParamValue::Port(p) if *p != port => return None,
@@ -202,18 +201,12 @@ fn protocols(svc: &SVCB, port: u16) -> Option<Vec<Vec<u8>>> {
                 return None;
             }
             SvcParamValue::Alpn(a) => {
-                http1 |= a.0.iter().any(|p| p == "http/1.1");
-                h2 |= a.0.iter().any(|p| p == "h2");
+                tcp_eligible |= a.0.iter().any(|p| matches!(p.as_str(), "h2" | "http/1.1"));
             }
             _ => (),
         }
     }
-    let offers: Vec<_> = [(h2, b"h2".as_slice()), (http1, b"http/1.1".as_slice())]
-        .into_iter()
-        .filter(|(supported, _)| *supported)
-        .map(|(_, id)| id.to_vec())
-        .collect();
-    (!offers.is_empty()).then_some(offers)
+    tcp_eligible.then(|| vec![b"h2".to_vec(), b"http/1.1".to_vec()])
 }
 
 #[cfg(test)]
@@ -224,7 +217,7 @@ mod tests {
         svcb::{Alpn, Mandatory},
     };
 
-    /// Offer only protocols usable on the pinned TCP port and honour mandatory parameters.
+    /// A default-only or h2-only service admits a full TCP offer; a QUIC-only service does not.
     #[test]
     fn service_constraints() {
         use SvcParamKey as K;
@@ -232,16 +225,14 @@ mod tests {
         let offered = |params| protocols(&SVCB::new(1, Name::root(), params), 8443);
         let h2 = (K::Alpn, V::Alpn(Alpn(vec!["h2".into()])));
         let nodefault = (K::NoDefaultAlpn, V::NoDefaultAlpn);
-        assert_eq!(offered(vec![]).unwrap(), [b"http/1.1".to_vec()]);
-        assert_eq!(
-            offered(vec![h2.clone(), nodefault.clone()]).unwrap(),
-            [b"h2".to_vec()]
-        );
-        assert_eq!(
-            offered(vec![h2]).unwrap(),
-            [b"h2".to_vec(), b"http/1.1".to_vec()]
-        );
-        assert!(offered(vec![(K::Alpn, V::Alpn(Alpn(vec!["h3".into()]))), nodefault]).is_none());
+        let h3 = (K::Alpn, V::Alpn(Alpn(vec!["h3".into()])));
+        for params in [vec![], vec![h2, nodefault.clone()], vec![h3.clone()]] {
+            assert_eq!(
+                offered(params).unwrap(),
+                [b"h2".to_vec(), b"http/1.1".to_vec()]
+            );
+        }
+        assert!(offered(vec![h3, nodefault]).is_none());
         assert!(offered(vec![(K::Port, V::Port(443))]).is_none());
         assert!(
             offered(vec![(

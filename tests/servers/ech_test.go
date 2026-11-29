@@ -94,9 +94,23 @@ func TestECH(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := configKey(t)
+	// A subtest can pause one ECH handshake without delaying the ordinary scan.
+	pause := make(chan chan struct{}, 1)
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
-	srv.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}, EncryptedClientHelloKeys: []tls.EncryptedClientHelloKey{key}}
+	srv.TLS = &tls.Config{
+		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
+		GetEncryptedClientHelloKeys: func(hello *tls.ClientHelloInfo) ([]tls.EncryptedClientHelloKey, error) {
+			if hello.ServerName == "public.example.org" {
+				select {
+				case resume := <-pause:
+					<-resume
+				default:
+				}
+			}
+			return []tls.EncryptedClientHelloKey{key}, nil
+		},
+	}
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	addr := srv.Listener.Addr().String()
@@ -145,6 +159,16 @@ func TestECH(t *testing.T) {
 		e, ok := report["ech"].(map[string]any)
 		if !ok || e["status"] != "advertised" {
 			t.Fatalf("expected advertisement without authenticated acceptance, got %v", e)
+		}
+	})
+	t.Run("silent ECH handshake", func(t *testing.T) {
+		resume := make(chan struct{})
+		defer close(resume)
+		pause <- resume
+		report, rc := run(t, inner, resolver(t, owner(inner), key.Config), true)
+		e, ok := report["ech"].(map[string]any)
+		if !ok || e["status"] != "advertised" || e["reason"] != "handshake timed out" || rc != code {
+			t.Fatalf("expected advertisement to survive the handshake timeout, got %v (exit %d)", e, rc)
 		}
 	})
 	for _, tc := range []struct {

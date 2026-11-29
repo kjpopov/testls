@@ -180,7 +180,9 @@ if `gh` is allowed); update it when a session ends.
 - ECH (#114): `--ech` reports HTTPS DNS advertisements separately from trusted
   TLS 1.3 acceptance for the original name and address. The loopback Go fixture
   (`tests/servers/ech_test.go`) exercises accepted, stale, untrusted and absent
-  configurations. DTLS is the next unchecked v0.6.3 item.
+  configurations. PR #213 review: the HTTPS record determines TCP eligibility;
+  eligible bindings offer both `h2` and `http/1.1` (RFC 9460 §7.1.2).
+  DTLS is the next unchecked v0.6.3 item.
 
 - Local fixture cross-check (2026-11-10, branch `docs/local-fixture-audit`
   from merged PR #159 at `2f61b5c`): maintainer authorized local scans with
