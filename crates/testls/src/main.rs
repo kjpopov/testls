@@ -99,6 +99,10 @@ struct Cli {
     #[arg(long)]
     tlsa: bool,
 
+    /// Fetch missing AIA issuers and report a separate certificate path result.
+    #[arg(long)]
+    aia: bool,
+
     /// Trust the operating system's root certificates instead of the
     /// bundled Mozilla roots (`SSL_CERT_FILE` / `SSL_CERT_DIR` override the
     /// platform store).
@@ -1029,6 +1033,9 @@ fn scan_options(cli: &Cli, scan_target: &Target) -> Options {
     );
     options.caa = cli.caa.then_some(dns);
     options.tlsa = cli.tlsa.then_some(dns);
+    if cli.aia {
+        options.aia = testls_scan::AiaPolicy::PublicHttp;
+    }
     options.intrusive = cli.intrusive;
     options.revocation_allow_private = cli.revocation_allow_private;
     options.policies.clone_from(&cli.policies);

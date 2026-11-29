@@ -413,6 +413,40 @@ fn untrusted_certificate() {
     assert_eq!(s.code, 1);
 }
 
+/// A trusted fixture requires no issuer request and preserves the presented evidence.
+#[test]
+#[ignore = "needs tests/servers running"]
+fn aia_preserves_presented_evidence() {
+    let args = [
+        "--profile",
+        "quick",
+        "--starttls",
+        "smtp",
+        "--format",
+        "json",
+        "--sni",
+        "localhost",
+        "--ca-file",
+        CA_FILE,
+    ];
+    let baseline = scan("127.0.0.1:14425", &args);
+    let with = scan("127.0.0.1:14425", &[&args[..], &["--aia"]].concat());
+    let raw: serde_json::Value = serde_json::from_str(&baseline.stdout).unwrap();
+    let mut evaluated: serde_json::Value = serde_json::from_str(&with.stdout).unwrap();
+    let aia = evaluated["certificate"]
+        .as_object_mut()
+        .unwrap()
+        .remove("aia")
+        .unwrap();
+    assert_eq!(aia["attempted"], 0);
+    assert_eq!(aia["added"], 0);
+    assert_eq!(aia["trusted"], true);
+    for field in ["certificate", "grade", "findings"] {
+        assert_eq!(evaluated[field], raw[field], "{field}");
+    }
+    assert_eq!(baseline.code, with.code);
+}
+
 /// Comparing a fixture CA and an unrelated CA neither grants primary trust
 /// nor adds findings for the rejected bundle.
 #[test]

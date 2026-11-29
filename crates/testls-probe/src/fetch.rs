@@ -72,6 +72,29 @@ impl Fetcher {
         self.request(url, None).await
     }
 
+    /// Fetches an AIA issuer from a pinned public address on HTTP port 80. A
+    /// configured proxy is never bypassed or allowed to re-resolve the hostname.
+    ///
+    /// # Errors
+    /// Returns an error for proxy mode, nonstandard ports, or as for [`Self::get`].
+    pub async fn get_public_issuer(&self, url: &str) -> Result<HttpBody, ProbeError> {
+        if self.proxy.is_some() {
+            return Err(ProbeError::Unexpected(
+                "AIA fetching unavailable through a proxy",
+            ));
+        }
+        let url = HttpUrl::parse(url)?;
+        if url.port != 80 {
+            return Err(ProbeError::Unexpected("AIA requires HTTP port 80"));
+        }
+        Self {
+            allow_private: false,
+            ..*self
+        }
+        .request_url(&url, None)
+        .await
+    }
+
     /// Sends `POST url` with `body` of type `content_type` and returns the
     /// reply.
     ///
@@ -96,8 +119,17 @@ impl Fetcher {
         post: Option<(&str, &[u8])>,
     ) -> Result<HttpBody, ProbeError> {
         let url = HttpUrl::parse(url)?;
-        let mut stream = self.connect(&url).await?;
-        let request = encode_request(&url, post);
+        self.request_url(&url, post).await
+    }
+
+    /// Connects to the parsed endpoint and exchanges one HTTP request.
+    async fn request_url(
+        &self,
+        url: &HttpUrl,
+        post: Option<(&str, &[u8])>,
+    ) -> Result<HttpBody, ProbeError> {
+        let mut stream = self.connect(url).await?;
+        let request = encode_request(url, post);
         timeout(self.read_timeout, async {
             stream.write_all(&request).await.map_err(ProbeError::Io)?;
             self.read_reply(&mut stream).await
@@ -618,6 +650,41 @@ mod tests {
         ] {
             assert!(!local_host(host), "{host}");
         }
+    }
+
+    /// AIA refuses private, off-port and proxied destinations irrespective of revocation settings.
+    #[tokio::test]
+    async fn issuer_policy_is_independent() {
+        let client = Fetcher {
+            allow_private: true,
+            ..fetcher()
+        };
+        for (url, reason) in [
+            ("http://127.0.0.1/ca", "non-public"),
+            ("http://localhost:8080/ca", "port 80"),
+            ("file:///ca.der", "only http://"),
+        ] {
+            assert!(
+                client
+                    .get_public_issuer(url)
+                    .await
+                    .unwrap_err()
+                    .to_string()
+                    .contains(reason)
+            );
+        }
+        let proxy = Fetcher {
+            proxy: Some("127.0.0.1:9".parse().unwrap()),
+            ..client
+        };
+        assert!(
+            proxy
+                .get_public_issuer("http://public.example/ca")
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("through a proxy")
+        );
     }
 
     /// Without `allow_private`, non-public endpoints are refused before any

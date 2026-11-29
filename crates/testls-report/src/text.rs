@@ -50,6 +50,19 @@ pub struct TrustComparison {
     pub bundles: std::collections::BTreeMap<String, Option<bool>>,
 }
 
+/// Evidence from opt-in AIA issuer discovery, separate from the chain as sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiaReport {
+    /// Issuer URLs tried, including refusals by the outbound policy.
+    pub attempted: usize,
+    /// Fetched issuers added to the temporary path-building input.
+    pub added: usize,
+    /// Primary path result with the available issuers; `None` if not evaluable.
+    pub trusted: Option<bool>,
+    /// Why discovery stopped, or the last unsuccessful attempt.
+    pub detail: String,
+}
+
 /// The certificate chain presented in a full handshake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CertificateSection {
@@ -62,6 +75,8 @@ pub struct CertificateSection {
     pub ocsp: Option<Result<OcspStatus, String>>,
     /// Optional comparison of certificate paths against named trust stores.
     pub trust_comparison: Option<TrustComparison>,
+    /// Optional result of building a separate primary path with AIA intermediates.
+    pub aia: Option<AiaReport>,
 }
 
 /// Renders the target, resolved address, and SNI name.
@@ -199,6 +214,20 @@ pub fn certificate(section: &Result<CertificateSection, String>, paint: Painter)
         }
     }
     let _ = writeln!(out, "  OCSP     {}", ocsp_line(chain.ocsp.as_ref(), paint));
+    if let Some(a) = &chain.aia {
+        let path = match a.trusted {
+            Some(true) => "trusted",
+            Some(false) => "not trusted",
+            None => "not evaluated",
+        };
+        let _ = writeln!(
+            out,
+            "  AIA path: {path} ({} URLs tried, {} issuers added): {}",
+            a.attempted,
+            a.added,
+            printable(&a.detail)
+        );
+    }
     if let Some(comparison) = &chain.trust_comparison {
         let label = |trusted| match trusted {
             Some(true) => "trusted",
@@ -858,6 +887,7 @@ mod tests {
             ],
             ocsp: None,
             trust_comparison: None,
+            aia: None,
         });
         assert_eq!(
             certificate(&section, PLAIN),
@@ -885,6 +915,7 @@ mod tests {
                 primary: Some(false),
                 bundles: [("fleet".into(), Some(true)), ("other".into(), None)].into(),
             }),
+            aia: None,
         });
         let out = certificate(&unreadable, PLAIN);
         assert!(out.contains("     SCTs    unreadable\n"), "{out}");

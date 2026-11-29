@@ -119,6 +119,26 @@ unsupported records are shown without a comparison. A match describes the
 certificate observed; it does not authenticate the TLS session or override
 PKIX trust. A lookup failure does not change findings, grade or exit status.
 
+## Missing certificate intermediates
+
+`testls --aia example.com` checks whether a missing intermediate explains why
+the presented chain does not build a path to the primary trust store. An
+already trusted path needs no fetch. The supplemental result appears under
+`certificate.aia`; the chain as sent, findings, grade, named-store comparisons
+and exit status continue to describe the original handshake.
+
+No profile enables AIA automatically. The scanner follows `caIssuers` links
+from the leaf and verified issuers, considering the first eight presented
+certificates for discovery. It tries up to four distinct URLs within one
+`--read-timeout` budget. It accepts single DER issuer certificates up to
+128 KiB, checks the issuer name and child signature, and retries path building
+without adding any trust anchors. CMS bundles and PEM are not decoded.
+
+Only public HTTP endpoints on port 80 are eligible. DNS results are checked
+before connecting to the selected address; redirects are not followed. AIA
+fetches are disabled through `--proxy`, and `--revocation-allow-private` does
+not relax the AIA address policy.
+
 ## Connection control
 
 `--delay 250ms` makes the scanner wait at least 250 milliseconds between

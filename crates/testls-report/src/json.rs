@@ -304,6 +304,9 @@ struct GroupJson {
 /// Certificate chain result.
 #[derive(Debug, Serialize)]
 struct CertificateJson<'a> {
+    /// Supplemental issuer discovery, only when requested for a retrieved chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    aia: Option<AiaJson<'a>>,
     /// Path-building results when additional stores were requested.
     #[serde(skip_serializing_if = "Option::is_none")]
     trust_comparison: Option<TrustComparisonJson<'a>>,
@@ -317,6 +320,15 @@ struct CertificateJson<'a> {
     /// Error message when the chain could not be retrieved.
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<&'a str>,
+}
+
+/// Counts and independent path outcome for AIA discovery.
+#[derive(Debug, Serialize)]
+struct AiaJson<'a> {
+    attempted: usize,
+    added: usize,
+    trusted: Option<bool>,
+    detail: &'a str,
 }
 
 /// Primary and named path-building results; null means no evaluable leaf.
@@ -812,6 +824,12 @@ fn key_exchange(section: &KeyExchangeSection) -> KeyExchangeJson {
 fn certificate(section: &Result<CertificateSection, String>) -> CertificateJson<'_> {
     match section {
         Ok(chain) => CertificateJson {
+            aia: chain.aia.as_ref().map(|a| AiaJson {
+                attempted: a.attempted,
+                added: a.added,
+                trusted: a.trusted,
+                detail: &a.detail,
+            }),
             trust_comparison: chain
                 .trust_comparison
                 .as_ref()
@@ -850,6 +868,7 @@ fn certificate(section: &Result<CertificateSection, String>) -> CertificateJson<
             error: None,
         },
         Err(e) => CertificateJson {
+            aia: None,
             trust_comparison: None,
             protocol: None,
             chain: Vec::new(),
@@ -1106,6 +1125,7 @@ mod tests {
             },
         ];
         let certificate = Ok(CertificateSection {
+            aia: None,
             version: ProtocolVersion::TLS13,
             certificates: vec![
                 Ok(CertificateInfo {

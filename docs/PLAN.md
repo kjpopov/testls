@@ -190,7 +190,7 @@ piece in its own PR; tick the release only after the tagged workflow passes.
 - [x] PKI: opt-in CAA lookup for the scan's DNS identity, including inherited records (#115).
 - [x] PKI: opt-in TLSA lookup with local DNSSEC validation and DANE-EE leaf comparison (#115).
 - [x] PKI: report a verifiable misplaced issuer in the certificate order sent by the server (#115).
-- [ ] PKI: opt-in AIA intermediate fetching (#115).
+- [x] PKI: opt-in AIA intermediate fetching with a separate path result (#115).
 - [x] PKI: compare repeatable named PEM bundles alongside the primary store (#115).
 - [ ] HTTP/3 (QUIC) detection.
 - [ ] Encrypted Client Hello detection.
