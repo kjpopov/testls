@@ -7,6 +7,7 @@ use rtci_dtls::{
     endpoint::Endpoint,
 };
 use std::{
+    io,
     net::SocketAddr,
     process::{Command, Output},
     sync::Arc,
@@ -36,14 +37,14 @@ fn endpoint(local: SocketAddr, version: DtlsVersion) -> Endpoint {
     )
 }
 
-/// Service incoming handshake flights while the CLI runs; stop when the client exits.
-async fn serve(socket: UdpSocket, mut ep: Endpoint) {
+/// Service incoming handshake flights until the client exits or the socket reports an error.
+async fn serve(socket: UdpSocket, mut ep: Endpoint) -> io::Result<()> {
     let mut buf = vec![0; 65536];
     loop {
-        let (size, peer) = socket.recv_from(&mut buf).await.unwrap();
+        let (size, peer) = socket.recv_from(&mut buf).await?;
         let _ = ep.read(Instant::now(), peer, None, BytesMut::from(&buf[..size]));
         while let Some(packet) = ep.poll_transmit() {
-            socket.send_to(&packet.message, peer).await.unwrap();
+            socket.send_to(&packet.message, peer).await?;
         }
     }
 }
@@ -53,7 +54,7 @@ async fn check(version: DtlsVersion, identity: &'static str, trust: bool) -> Out
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let local = socket.local_addr().unwrap();
     let server = serve(socket, endpoint(local, version));
-    let child = tokio::task::spawn_blocking(move || {
+    let mut child = tokio::task::spawn_blocking(move || {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_testls"));
         cmd.args([
             "dtls",
@@ -73,7 +74,16 @@ async fn check(version: DtlsVersion, identity: &'static str, trust: bool) -> Out
         }
         cmd.output().unwrap()
     });
-    tokio::select! { out = child => out.unwrap(), () = server => unreachable!() }
+    tokio::select! {
+        out = &mut child => return out.unwrap(),
+        result = server => {
+            // Winsock can report a port-unreachable reset after the CLI closes
+            // its UDP socket, before the process output is ready to collect.
+            let err = result.expect_err("fixture stopped without a socket error");
+            assert_eq!(err.kind(), io::ErrorKind::ConnectionReset, "{err}");
+        }
+    }
+    child.await.unwrap()
 }
 
 /// Both protocol versions need a completed handshake and a trusted identity.

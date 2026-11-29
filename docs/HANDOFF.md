@@ -185,7 +185,8 @@ if `gh` is allowed); update it when a session ends.
   #213 merged at `cfd2fad`; all five main workflows passed.
 - DTLS (#114): `testls dtls` and `--dtls` report the authenticated negotiated
   version on the target's UDP endpoint. `crates/testls/tests/dtls.rs` covers
-  both versions, wrong name and wrong root. DTLS 1.2 also interoperated with
+  both versions, wrong name and wrong root. The fixture collects the CLI result
+  even when Winsock reports a peer reset during shutdown (#214). DTLS 1.2 also interoperated with
   OpenSSL on loopback. Release preparation is next after DTLS merges; keep
   the v0.6.3 release checkbox open until the tagged workflow passes.
 
