@@ -6,10 +6,13 @@ if `gh` is allowed); update it when a session ends.
 
 ## State (2026-11-29)
 
-- Release v0.6.3 is prepared on `chore/release-0.6.3` from main `430a90d`
-  (DTLS merged in #214, all required feature rows checked). The PLAN release
-  row stays open until the annotated tag's release workflow passes; the
-  packages follow-up then ticks it.
+- **[v0.6.3](https://github.com/kjpopov/testls/releases/tag/v0.6.3)** shipped
+  at `a7faa7c` (release PR #215, DTLS in #214). Annotated tag `v0.6.3`; the
+  [release workflow](https://github.com/kjpopov/testls/actions/runs/46307733820)
+  published five archives, the container image and the crates. The downloads
+  were verified against the published `SHA256SUMS`; package manifests were
+  regenerated on `chore/packages-0.6.3` and the PLAN release row is ticked
+  there.
 - Package PR #200 merged; the maintainer confirmed publication of v0.6.2.
 - v0.6.3 also merged the native `testls-scan` API example (#202) and
   per-target connection policy (#203); proxy spacing caveat in `docs/usage.md`

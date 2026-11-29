@@ -2,28 +2,28 @@
 class Testls < Formula
   desc "TLS/SSL scanner for the web era, inspired by testssl.sh"
   homepage "https://github.com/kjpopov/testls"
-  version "0.6.2"
+  version "0.6.3"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     on_arm do
-      url "https://github.com/kjpopov/testls/releases/download/v0.6.2/testls-v0.6.2-aarch64-apple-darwin.tar.gz"
-      sha256 "7bf0baceb8e05e13ca3b730e30c5b7aeef0ad7b82797e694402c41d4c063824d"
+      url "https://github.com/kjpopov/testls/releases/download/v0.6.3/testls-v0.6.3-aarch64-apple-darwin.tar.gz"
+      sha256 "ff6995c4ab950a3e395e7c91422aa1598516d96744e07aa218f8eebce08a16af"
     end
     on_intel do
-      url "https://github.com/kjpopov/testls/releases/download/v0.6.2/testls-v0.6.2-x86_64-apple-darwin.tar.gz"
-      sha256 "5d27edf0fb6a6d51854b8e0ae77189a26736243b2f654d5e8632f03aa2801271"
+      url "https://github.com/kjpopov/testls/releases/download/v0.6.3/testls-v0.6.3-x86_64-apple-darwin.tar.gz"
+      sha256 "63889a72eb054d1218a67f8b478827effc78358ab4f7f13b8894e12ba6158bfc"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/kjpopov/testls/releases/download/v0.6.2/testls-v0.6.2-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "6a13f05633cecdd1d73ff60a267e84deb5a856fb02c0b59f086dfa6a95521c4a"
+      url "https://github.com/kjpopov/testls/releases/download/v0.6.3/testls-v0.6.3-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "4b4e6cd8b895012a7efab32c93019f9aff4104596370b957fdc789243db52675"
     end
     on_intel do
-      url "https://github.com/kjpopov/testls/releases/download/v0.6.2/testls-v0.6.2-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "36a276240357e141b3c9474131b66e85f84843917532205bb00af61f4c0dfc44"
+      url "https://github.com/kjpopov/testls/releases/download/v0.6.3/testls-v0.6.3-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "0c8c405d5c7f6bebc27147bcc8499f2a9a2cc6e6e13aacb71eff3eeccaabeda4"
     end
   end
 
