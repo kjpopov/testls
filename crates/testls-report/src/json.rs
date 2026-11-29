@@ -54,6 +54,8 @@ pub struct Report<'a> {
     pub tlsa: Option<&'a TlsaResult>,
     /// Result of the optional authenticated HTTP/3 exchange.
     pub http3: Option<testls_probe::Http3Result>,
+    /// ECH discovery and acceptance, omitted unless requested.
+    pub ech: Option<testls_probe::EchResult>,
     /// Reply to `GET /`, or why it could not be fetched.
     pub http: &'a Result<HttpResponse, String>,
     /// Revocation checks against the issuer's services, or why they could
@@ -113,6 +115,9 @@ struct Document<'a> {
     /// HTTP/3 exchange; separate from `http.alt_svc` advertisements.
     #[serde(skip_serializing_if = "Option::is_none")]
     http3: Option<Http3Json>,
+    /// DNS and handshake evidence about ECH at the original TCP endpoint.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ech: Option<EchJson>,
     /// HTTP security headers result.
     http: HttpJson<'a>,
     /// Revocation check result, or `null` when not requested.
@@ -129,6 +134,29 @@ struct Document<'a> {
     findings: Vec<FindingJson<'a>>,
     /// Suppressed findings, most severe first.
     suppressed: Vec<SuppressedJson<'a>>,
+}
+
+/// Evidence from DNS discovery and an authenticated ECH offer.
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum EchJson {
+    Confirmed,
+    Advertised { reason: &'static str },
+    NotAdvertised,
+    Inconclusive { reason: &'static str },
+}
+
+impl From<testls_probe::EchResult> for EchJson {
+    /// A DNS record alone never confirms ECH.
+    fn from(value: testls_probe::EchResult) -> Self {
+        use testls_probe::EchResult as E;
+        match value {
+            E::Confirmed => Self::Confirmed,
+            E::Advertised(reason) => Self::Advertised { reason },
+            E::NotAdvertised => Self::NotAdvertised,
+            E::Inconclusive(reason) => Self::Inconclusive { reason },
+        }
+    }
 }
 
 /// Evidence from an HTTP/3 exchange at the requested UDP endpoint.
@@ -647,6 +675,7 @@ pub fn render(report: &Report<'_>) -> String {
         caa: report.caa.map(Into::into),
         tlsa: report.tlsa.map(Into::into),
         http3: report.http3.map(Into::into),
+        ech: report.ech.map(Into::into),
         http: http(report.http),
         revocation: report.revocation.map(revocation),
         vulnerabilities: report.vulnerabilities.iter().map(vulnerability).collect(),
@@ -1185,6 +1214,7 @@ mod tests {
             caa: None,
             tlsa: None,
             http3: None,
+            ech: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1290,6 +1320,7 @@ mod tests {
             caa: None,
             tlsa: None,
             http3: None,
+            ech: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1356,6 +1387,7 @@ mod tests {
             caa: None,
             tlsa: None,
             http3: None,
+            ech: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1415,6 +1447,7 @@ mod tests {
             caa: None,
             tlsa: None,
             http3: None,
+            ech: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),

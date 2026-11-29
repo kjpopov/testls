@@ -6,6 +6,7 @@ mod certificates;
 mod ciphers;
 mod details;
 mod dns;
+mod ech;
 mod features;
 mod fetch;
 #[doc(hidden)]
@@ -41,6 +42,7 @@ pub use certificates::{CertificateChain, fetch_certificates};
 pub use ciphers::{CipherOrder, CipherResult, enumerate_ciphers};
 pub use details::{HandshakeDetails, probe_details};
 pub use dns::LookupDns;
+pub use ech::{EchResult, probe_ech};
 pub use features::{HandshakeFeatures, probe_features};
 pub use fetch::{Fetcher, HttpBody, public_address};
 pub use groups::{DhSuiteResult, KeyExchangeResult, probe_key_exchange};

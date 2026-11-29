@@ -20,7 +20,8 @@ quinn.workspace = true
 futures-util = { workspace = true, features = ["alloc"] }
 num-bigint.workspace = true
 tokio = { workspace = true, features = ["net", "io-util", "time", "sync"] }
-rustls.workspace = true
+# rustls exposes its maintained HPKE suites for ECH through AWS-LC.
+rustls = { workspace = true, features = ["aws_lc_rs"] }
 tokio-rustls.workspace = true
 hickory-resolver = { workspace = true, features = ["dnssec-ring"] }
 ring.workspace = true

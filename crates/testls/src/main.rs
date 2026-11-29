@@ -108,6 +108,10 @@ struct Cli {
     #[arg(long, conflicts_with_all = ["proxy", "starttls", "mx"])]
     http3: bool,
 
+    /// Look up HTTPS records and test Encrypted Client Hello acceptance on the target.
+    #[arg(long, conflicts_with_all = ["proxy", "starttls", "mx"])]
+    ech: bool,
+
     /// Trust the operating system's root certificates instead of the
     /// bundled Mozilla roots (`SSL_CERT_FILE` / `SSL_CERT_DIR` override the
     /// platform store).
@@ -1013,6 +1017,7 @@ async fn scan(
         caa: scan.caa.as_ref(),
         tlsa: scan.tlsa.as_ref(),
         http3: scan.http3,
+        ech: scan.ech,
         vulnerabilities: &scan.vulnerabilities,
         intolerance: &scan.intolerance,
         details: &scan.details,
@@ -1042,6 +1047,7 @@ fn scan_options(cli: &Cli, scan_target: &Target) -> Options {
     );
     options.caa = cli.caa.then_some(dns);
     options.tlsa = cli.tlsa.then_some(dns);
+    options.ech = cli.ech.then_some(dns);
     if cli.http3 {
         options.http3 = testls_scan::Http3Policy::DirectHead;
     }

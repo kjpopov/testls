@@ -8,6 +8,10 @@ All notable changes to `testls` are listed here. The format follows
 
 ### Added
 
+- `--ech` reports whether HTTPS DNS records advertise Encrypted Client Hello
+  and whether the target accepts it in an authenticated TLS 1.3 handshake.
+  Rust `Scan` and `json::Report` literals can add `ech: None`; exhaustive
+  scan event matches must handle `Event::Ech`.
 - `testls http3 HOST[:PORT]` checks a UDP-only HTTPS origin; `--http3` adds
   the same check to a normal scan. Only a final response over authenticated
   HTTP/3 confirms support. Rust `Scan` and `json::Report` literals can add

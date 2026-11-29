@@ -33,6 +33,10 @@ cat > ext.cnf <<'EOF'
 basicConstraints=CA:false
 subjectAltName=DNS:localhost
 extendedKeyUsage=serverAuth
+[ech]
+basicConstraints=CA:false
+subjectAltName=DNS:inner.example.org,DNS:public.example.org
+extendedKeyUsage=serverAuth
 [muststaple]
 basicConstraints=CA:false
 subjectAltName=DNS:localhost
@@ -106,6 +110,7 @@ key ca
     -addext keyUsage=critical,keyCertSign,cRLSign -out ca.pem
 
 issue leaf 0x1001 leaf
+issue ech 0x1014 ech
 issue other 0x1002 leaf
 issue responder 0x1003 responder
 issue stray 0x1004 leaf
