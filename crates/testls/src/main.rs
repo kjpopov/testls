@@ -2,9 +2,9 @@
 
 mod baseline;
 mod config;
-mod http3;
 mod pcap;
 mod roots;
+mod udp;
 
 use std::fmt::Write as _;
 use std::io::{IsTerminal as _, Write as _};
@@ -107,6 +107,10 @@ struct Cli {
     /// Confirm HTTP/3 with one authenticated HEAD request to the target's UDP port.
     #[arg(long, conflicts_with_all = ["proxy", "starttls", "mx"])]
     http3: bool,
+
+    /// Confirm DTLS with an authenticated handshake on the target's UDP port.
+    #[arg(long, conflicts_with_all = ["proxy", "starttls", "mx"])]
+    dtls: bool,
 
     /// Look up HTTPS records and test Encrypted Client Hello acceptance on the target.
     #[arg(long, conflicts_with_all = ["proxy", "starttls", "mx"])]
@@ -247,7 +251,9 @@ fn parse_delay(value: &str) -> Result<Duration, &'static str> {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Check a single HTTP/3 endpoint independently of TCP or advertised support.
-    Http3(http3::Args),
+    Http3(udp::Http3Args),
+    /// Check a single DTLS endpoint independently of TCP.
+    Dtls(udp::TargetArgs),
     /// Read observable TLS hello metadata from a classic pcap file offline.
     Pcap {
         /// Capture file (Ethernet II or raw IP, up to 64 MiB).
@@ -483,7 +489,8 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     match &cli.command {
         Some(Command::Pcap { file }) => pcap::command(file),
-        Some(Command::Http3(args)) => http3::command(args).await,
+        Some(Command::Http3(args)) => udp::command(&args.target, Some(args.read_timeout)).await,
+        Some(Command::Dtls(args)) => udp::command(args, None).await,
         Some(Command::Explain { id }) => explain_command(id.as_deref()),
         Some(Command::Completions { shell }) => print_bytes(&completion_script(*shell)),
         Some(Command::Man { dir: None }) => print_bytes(&man_page()),
@@ -1017,6 +1024,7 @@ async fn scan(
         caa: scan.caa.as_ref(),
         tlsa: scan.tlsa.as_ref(),
         http3: scan.http3,
+        dtls: scan.dtls,
         ech: scan.ech,
         vulnerabilities: &scan.vulnerabilities,
         intolerance: &scan.intolerance,
@@ -1050,6 +1058,9 @@ fn scan_options(cli: &Cli, scan_target: &Target) -> Options {
     options.ech = cli.ech.then_some(dns);
     if cli.http3 {
         options.http3 = testls_scan::Http3Policy::DirectHead;
+    }
+    if cli.dtls {
+        options.dtls = testls_scan::DtlsPolicy::DirectHandshake;
     }
     if cli.aia {
         options.aia = testls_scan::AiaPolicy::PublicHttp;
@@ -1470,7 +1481,7 @@ mod tests {
         );
         let local: Target = "localhost:443".parse().unwrap();
         let addrs = addresses(&local, &pinned, None).await.unwrap();
-        assert_ne!(addrs, Vec::new());
+        assert_ne!(addrs, Vec::<SocketAddr>::new());
         assert!(addrs.iter().all(|a| a.ip().is_loopback()));
         let mut unique = addrs.clone();
         unique.dedup();

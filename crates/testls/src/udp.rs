@@ -1,14 +1,24 @@
-//! Single-target HTTP/3 check for UDP-only origins.
+//! Standalone authenticated checks for UDP-only services.
 
 use std::{net::IpAddr, path::PathBuf, process::ExitCode, time::Duration};
 
-use testls_probe::{Http3Result, Transport};
+use testls_probe::{DtlsResult, Http3Result, Transport};
 use testls_scan::target::{ResolveOverride, Target};
 
-/// Direct UDP connection and authentication settings for `testls http3`.
+/// HTTP/3 needs a second deadline for receiving final response headers.
 #[derive(Debug, clap::Args)]
-pub(super) struct Args {
-    /// HTTPS origin: host or host:port (default UDP 443).
+pub(super) struct Http3Args {
+    #[command(flatten)]
+    pub(super) target: TargetArgs,
+    /// Timeout for the HTTP/3 exchange, in seconds.
+    #[arg(long, default_value_t = 10)]
+    pub(super) read_timeout: u32,
+}
+
+/// Shared direct UDP connection and server authentication settings.
+#[derive(Debug, clap::Args)]
+pub(super) struct TargetArgs {
+    /// Server host or host:port (default UDP 443).
     target: Target,
     /// TLS identity and HTTP authority; defaults to the target name or IP.
     #[arg(long)]
@@ -19,12 +29,9 @@ pub(super) struct Args {
     /// Local UDP source address.
     #[arg(long)]
     source_ip: Option<IpAddr>,
-    /// Timeout for the QUIC handshake after target resolution, in seconds.
+    /// Timeout for the handshake after target resolution, in seconds.
     #[arg(long, default_value_t = 5)]
     connect_timeout: u32,
-    /// Timeout for the HTTP/3 exchange, in seconds.
-    #[arg(long, default_value_t = 10)]
-    read_timeout: u32,
     /// Trust only the roots in this PEM bundle.
     #[arg(long)]
     ca_file: Option<PathBuf>,
@@ -33,12 +40,12 @@ pub(super) struct Args {
     system_roots: bool,
 }
 
-/// Resolve one target and check it using the same authenticated exchange as `--http3`.
-pub(super) async fn command(args: &Args) -> ExitCode {
-    match run(args).await {
-        Ok(result) => {
-            print!("{}", testls_report::text::http3(result));
-            if matches!(result, Http3Result::Confirmed(_)) {
+/// Resolve one target and report the same evidence as the opt-in scan section.
+pub(super) async fn command(args: &TargetArgs, http3_read_timeout: Option<u32>) -> ExitCode {
+    match run(args, http3_read_timeout).await {
+        Ok((text, confirmed)) => {
+            print!("{text}");
+            if confirmed {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::from(2)
@@ -52,7 +59,7 @@ pub(super) async fn command(args: &Args) -> ExitCode {
 }
 
 /// Select the first eligible address. Do not follow Alt-Svc or Location headers.
-async fn run(args: &Args) -> Result<Http3Result, String> {
+async fn run(args: &TargetArgs, http3_read_timeout: Option<u32>) -> Result<(String, bool), String> {
     let roots = super::trust_store(args.ca_file.as_deref(), args.system_roots)?;
     let connect = Duration::from_secs(args.connect_timeout.into());
     let addrs = super::addresses(&args.target, args.resolve.as_slice(), args.source_ip)
@@ -61,7 +68,19 @@ async fn run(args: &Args) -> Result<Http3Result, String> {
     let mut transport = Transport::new(addrs[0]);
     transport.source = args.source_ip;
     transport.connect_timeout = connect;
-    transport.read_timeout = Duration::from_secs(args.read_timeout.into());
     let sni = args.sni.as_deref().or(args.target.default_sni());
-    Ok(testls_scan::http3(&transport, sni, &roots).await)
+    Ok(if let Some(seconds) = http3_read_timeout {
+        transport.read_timeout = Duration::from_secs(seconds.into());
+        let r = testls_scan::http3(&transport, sni, &roots).await;
+        (
+            testls_report::text::http3(r),
+            matches!(r, Http3Result::Confirmed(_)),
+        )
+    } else {
+        let r = testls_scan::dtls(&transport, sni, &roots).await;
+        (
+            testls_report::text::dtls(r),
+            matches!(r, DtlsResult::Confirmed(_)),
+        )
+    })
 }

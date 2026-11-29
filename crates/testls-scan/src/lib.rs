@@ -58,6 +58,16 @@ pub enum Http3Policy {
     DirectHead,
 }
 
+/// Whether to make an additional direct, authenticated DTLS handshake.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DtlsPolicy {
+    /// Do not contact a DTLS endpoint.
+    #[default]
+    Disabled,
+    /// Negotiate DTLS on the same numbered UDP port as the scan.
+    DirectHandshake,
+}
+
 /// What to scan beyond the address itself. Start from
 /// [`Options::default`] and set the fields you need.
 #[derive(Debug, Clone, Default)]
@@ -67,6 +77,8 @@ pub struct Options {
     pub ech: Option<LookupDns>,
     /// Request a separate HTTP/3 exchange on the target's UDP port.
     pub http3: Http3Policy,
+    /// Optional certificate-authenticated DTLS handshake.
+    pub dtls: DtlsPolicy,
     /// Fetch public HTTP caIssuers intermediates for a separate path check.
     pub aia: AiaPolicy,
     /// Query CAA for the scan's DNS identity; disabled in all profiles by default.
@@ -118,6 +130,8 @@ pub enum Event<'a> {
     Http(&'a Result<HttpResponse, String>),
     /// Direct HTTP/3 exchange, independent of TCP Alt-Svc advertisements.
     Http3(testls_probe::Http3Result),
+    /// Authenticated handshake evidence for the original target's UDP endpoint.
+    Dtls(testls_probe::DtlsResult),
     /// ECH advertisement and authenticated handshake evidence.
     Ech(testls_probe::EchResult),
     /// Why HTTP headers were not fetched at all, such as STARTTLS.
@@ -145,6 +159,7 @@ impl Event<'_> {
             Self::Revocation(_) => "revocation",
             Self::Http(_) | Self::HttpSkipped(_) => "http",
             Self::Http3(_) => "http3",
+            Self::Dtls(_) => "dtls",
             Self::Ech(_) => "ech",
             Self::Vulnerabilities(_) => "vulnerabilities",
             Self::Intolerance(_) => "intolerance",
@@ -176,6 +191,7 @@ impl Event<'_> {
             Self::Revocation(r) => text::revocation(r, paint),
             Self::Http(h) => text::http(h, paint),
             Self::Http3(result) => text::http3(result),
+            Self::Dtls(result) => text::dtls(result),
             Self::Ech(result) => text::ech(result),
             Self::HttpSkipped(reason) => format!("HTTP headers: {reason}"),
             Self::Vulnerabilities(v) => text::vulnerabilities(v, paint),
@@ -240,6 +256,8 @@ pub struct Scan {
     pub http: Result<HttpResponse, String>,
     /// HTTP/3 exchange, present only when requested.
     pub http3: Option<testls_probe::Http3Result>,
+    /// DTLS evidence, present only when requested.
+    pub dtls: Option<testls_probe::DtlsResult>,
     /// ECH evidence, present only when requested.
     pub ech: Option<testls_probe::EchResult>,
     /// Named vulnerability verdicts.
@@ -261,6 +279,15 @@ pub async fn http3(
     store: &TrustStore,
 ) -> testls_probe::Http3Result {
     testls_probe::probe_http3(transport, sni, store.anchors().iter().cloned().collect()).await
+}
+
+/// Check DTLS on one UDP endpoint independently of any TCP service.
+pub async fn dtls(
+    transport: &Transport,
+    sni: Option<&str>,
+    store: &TrustStore,
+) -> testls_probe::DtlsResult {
+    testls_probe::probe_dtls(transport, sni, store.anchors().iter().cloned().collect()).await
 }
 
 /// Scans the server at `transport` with `options`, checking certificates
@@ -366,6 +393,7 @@ async fn scan_target(
         None
     };
     let ech = ech_section(&transport, sni, options.ech, store, on_event).await;
+    let dtls = dtls_section(&transport, sni, options.dtls, store, on_event).await;
     findings.extend(policy_section(
         options,
         measured_parts,
@@ -389,6 +417,7 @@ async fn scan_target(
         revocation,
         http,
         http3,
+        dtls,
         ech,
         vulnerabilities,
         intolerance,
@@ -396,6 +425,22 @@ async fn scan_target(
         grade,
         findings,
     })
+}
+
+/// Emit DTLS evidence only when explicitly requested; exclude it from grading.
+async fn dtls_section(
+    transport: &Transport,
+    sni: Option<&str>,
+    policy: DtlsPolicy,
+    store: &TrustStore,
+    on_event: &mut OnEvent<'_>,
+) -> Option<testls_probe::DtlsResult> {
+    if policy == DtlsPolicy::Disabled {
+        return None;
+    }
+    let result = Box::pin(dtls(transport, sni, store)).await;
+    on_event(Event::Dtls(result));
+    Some(result)
 }
 
 /// Run an explicitly requested ECH check against the primary trust store.

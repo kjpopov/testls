@@ -54,6 +54,8 @@ pub struct Report<'a> {
     pub tlsa: Option<&'a TlsaResult>,
     /// Result of the optional authenticated HTTP/3 exchange.
     pub http3: Option<testls_probe::Http3Result>,
+    /// Result of the optional authenticated DTLS handshake.
+    pub dtls: Option<testls_probe::DtlsResult>,
     /// ECH discovery and acceptance, omitted unless requested.
     pub ech: Option<testls_probe::EchResult>,
     /// Reply to `GET /`, or why it could not be fetched.
@@ -115,6 +117,9 @@ struct Document<'a> {
     /// HTTP/3 exchange; separate from `http.alt_svc` advertisements.
     #[serde(skip_serializing_if = "Option::is_none")]
     http3: Option<Http3Json>,
+    /// Negotiated datagram protocol, not a TCP TLS version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dtls: Option<DtlsJson>,
     /// DNS and handshake evidence about ECH at the original TCP endpoint.
     #[serde(skip_serializing_if = "Option::is_none")]
     ech: Option<EchJson>,
@@ -155,6 +160,24 @@ impl From<testls_probe::EchResult> for EchJson {
             E::Advertised(reason) => Self::Advertised { reason },
             E::NotAdvertised => Self::NotAdvertised,
             E::Inconclusive(reason) => Self::Inconclusive { reason },
+        }
+    }
+}
+
+/// Report a DTLS version only after an authenticated handshake.
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum DtlsJson {
+    Confirmed { version: &'static str },
+    Inconclusive { reason: &'static str },
+}
+
+impl From<testls_probe::DtlsResult> for DtlsJson {
+    /// Keep a lack of evidence distinct from a negative protocol verdict.
+    fn from(result: testls_probe::DtlsResult) -> Self {
+        match result {
+            testls_probe::DtlsResult::Confirmed(version) => Self::Confirmed { version },
+            testls_probe::DtlsResult::Inconclusive(reason) => Self::Inconclusive { reason },
         }
     }
 }
@@ -676,6 +699,7 @@ pub fn render(report: &Report<'_>) -> String {
         tlsa: report.tlsa.map(Into::into),
         http3: report.http3.map(Into::into),
         ech: report.ech.map(Into::into),
+        dtls: report.dtls.map(Into::into),
         http: http(report.http),
         revocation: report.revocation.map(revocation),
         vulnerabilities: report.vulnerabilities.iter().map(vulnerability).collect(),
@@ -1215,6 +1239,7 @@ mod tests {
             tlsa: None,
             http3: None,
             ech: None,
+            dtls: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1321,6 +1346,7 @@ mod tests {
             tlsa: None,
             http3: None,
             ech: None,
+            dtls: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1388,6 +1414,7 @@ mod tests {
             tlsa: None,
             http3: None,
             ech: None,
+            dtls: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1448,6 +1475,7 @@ mod tests {
             tlsa: None,
             http3: None,
             ech: None,
+            dtls: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),

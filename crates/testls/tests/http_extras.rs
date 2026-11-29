@@ -101,13 +101,15 @@ fn json_reports_http_extras() {
     let out = cmd.output().expect("run testls");
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON output");
     assert!(v.get("http3").is_none());
+    assert!(v.get("dtls").is_none());
     let opted = cmd
-        .args(["--http3", "--connect-timeout", "1"])
+        .args(["--http3", "--dtls", "--connect-timeout", "1"])
         .output()
         .unwrap();
     let checked: serde_json::Value = serde_json::from_slice(&opted.stdout).unwrap();
     assert_eq!(out.status.code(), opted.status.code());
     assert_eq!(checked["http3"]["status"], "inconclusive");
+    assert_eq!(checked["dtls"]["status"], "inconclusive");
     assert_eq!(checked["http"]["alt_svc"], v["http"]["alt_svc"]);
     assert_eq!(checked["findings"], v["findings"]);
     assert_eq!(checked["grade"], v["grade"]);

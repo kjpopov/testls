@@ -321,6 +321,16 @@ pub fn revocation(section: &Result<Vec<RevocationCheck>, String>, paint: Painter
     out
 }
 
+/// Render evidence from a direct DTLS handshake.
+#[must_use]
+pub fn dtls(result: testls_probe::DtlsResult) -> String {
+    use testls_probe::DtlsResult;
+    match result {
+        DtlsResult::Confirmed(version) => format!("DTLS: confirmed ({})\n", printable(version)),
+        DtlsResult::Inconclusive(reason) => format!("DTLS: inconclusive ({})\n", printable(reason)),
+    }
+}
+
 /// Show HTTP/3 application evidence separately from any Alt-Svc header.
 #[must_use]
 pub fn http3(result: testls_probe::Http3Result) -> String {
