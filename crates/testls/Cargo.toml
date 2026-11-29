@@ -44,6 +44,8 @@ h3-quinn.workspace = true
 http.workspace = true
 num-bigint.workspace = true
 quinn.workspace = true
+rtci-dtls.workspace = true
+rtci-shared.workspace = true
 rustls.workspace = true
 x509-parser.workspace = true
 

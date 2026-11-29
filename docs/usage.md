@@ -116,6 +116,24 @@ scan the observation does not affect findings, grade or exit status. No
 profile enables the check by default; it requires direct HTTPS and cannot
 be combined with `--proxy`, `--starttls` or `--mx`.
 
+## Check DTLS over UDP
+
+Use `testls dtls sensor.example:5684` for a UDP-only service, or
+`testls --dtls --format json sensor.example:5684` to include DTLS alongside
+the normal TCP scan. The probe offers DTLS 1.2 and 1.3 in one handshake and
+reports the version negotiated by the peer. It checks the certificate name
+or IP and the chain against the selected primary roots at the current time.
+A silent port, certificate failure, or incomplete handshake is **inconclusive**.
+Services requiring a PSK or client certificate cannot be confirmed by this check.
+
+The standalone command uses the first eligible address and defaults to UDP 443.
+It accepts `--resolve`, `--sni`, `--source-ip`, `--ca-file`, `--system-roots`,
+and `--connect-timeout` (5 seconds by default, after resolution). Handshake
+traffic in both directions is limited to 512 datagrams and 1 MiB in total.
+Confirmed exits 0; inconclusive exits 2. In a normal scan DTLS is opt-in,
+cannot be combined with a proxy, STARTTLS or MX, and does not affect findings,
+grade or exit status.
+
 ## Check Encrypted Client Hello
 
 `testls --ech --format json example.com` looks up the HTTPS DNS record for

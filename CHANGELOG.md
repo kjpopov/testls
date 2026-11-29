@@ -8,6 +8,10 @@ All notable changes to `testls` are listed here. The format follows
 
 ### Added
 
+- `testls dtls HOST[:PORT]` checks a UDP-only endpoint; `--dtls` adds the
+  same handshake to a normal scan. A trusted handshake confirms the negotiated
+  DTLS version (1.2 or 1.3). For Rust `json::Report` literals add `dtls: None`;
+  exhaustive scan event matches must handle `Event::Dtls`.
 - `--ech` reports whether HTTPS DNS records advertise Encrypted Client Hello
   and whether the target accepts it in an authenticated TLS 1.3 handshake.
   Rust `Scan` and `json::Report` literals can add `ech: None`; exhaustive
