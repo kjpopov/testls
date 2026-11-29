@@ -2,6 +2,7 @@
 
 mod baseline;
 mod config;
+mod http3;
 mod pcap;
 mod roots;
 
@@ -58,7 +59,7 @@ struct Cli {
     #[arg(long)]
     sni: Option<String>,
 
-    /// TCP connect timeout in seconds.
+    /// TCP connect or QUIC handshake timeout in seconds.
     #[arg(long, default_value_t = 5, value_name = "SECS")]
     connect_timeout: u64,
 
@@ -102,6 +103,10 @@ struct Cli {
     /// Fetch missing AIA issuers and report a separate certificate path result.
     #[arg(long)]
     aia: bool,
+
+    /// Confirm HTTP/3 with one authenticated HEAD request to the target's UDP port.
+    #[arg(long, conflicts_with_all = ["proxy", "starttls", "mx"])]
+    http3: bool,
 
     /// Trust the operating system's root certificates instead of the
     /// bundled Mozilla roots (`SSL_CERT_FILE` / `SSL_CERT_DIR` override the
@@ -237,6 +242,8 @@ fn parse_delay(value: &str) -> Result<Duration, &'static str> {
 /// Subcommands besides the default scan.
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Check a single HTTP/3 endpoint independently of TCP or advertised support.
+    Http3(http3::Args),
     /// Read observable TLS hello metadata from a classic pcap file offline.
     Pcap {
         /// Capture file (Ethernet II or raw IP, up to 64 MiB).
@@ -472,6 +479,7 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     match &cli.command {
         Some(Command::Pcap { file }) => pcap::command(file),
+        Some(Command::Http3(args)) => http3::command(args).await,
         Some(Command::Explain { id }) => explain_command(id.as_deref()),
         Some(Command::Completions { shell }) => print_bytes(&completion_script(*shell)),
         Some(Command::Man { dir: None }) => print_bytes(&man_page()),
@@ -1004,6 +1012,7 @@ async fn scan(
         revocation: scan.revocation.as_ref(),
         caa: scan.caa.as_ref(),
         tlsa: scan.tlsa.as_ref(),
+        http3: scan.http3,
         vulnerabilities: &scan.vulnerabilities,
         intolerance: &scan.intolerance,
         details: &scan.details,
@@ -1033,6 +1042,9 @@ fn scan_options(cli: &Cli, scan_target: &Target) -> Options {
     );
     options.caa = cli.caa.then_some(dns);
     options.tlsa = cli.tlsa.then_some(dns);
+    if cli.http3 {
+        options.http3 = testls_scan::Http3Policy::DirectHead;
+    }
     if cli.aia {
         options.aia = testls_scan::AiaPolicy::PublicHttp;
     }

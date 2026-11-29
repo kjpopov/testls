@@ -38,6 +38,7 @@ per target, in scan order. This page describes schema version **2**.
 | `post_quantum` | object | [Post-quantum readiness](#post-quantum-readiness) of TLSv1.3 |
 | `certificate` | object | The [certificate chain](#certificate-chain) |
 | `http` | object | [HTTP headers](#http-headers) of the reply to `GET /` |
+| `http3` | object, optional | Only with `--http3`: `{"status":"confirmed","response_status":404}` for a final HTTP/3 response to `HEAD /`, or `{"status":"inconclusive","reason":"…"}`. Independent of `http.alt_svc` advertisements and the scan grade. |
 | `revocation` | object or null | [Revocation](#revocation) check with `--revocation`; `null` without it |
 | `caa` | object, optional | Only with `--caa`: current DNS issuance policy, separate from certificate validation |
 | `tlsa` | object, optional | Only with `--tlsa`: DNSSEC status and TLSA associations for the TCP service |

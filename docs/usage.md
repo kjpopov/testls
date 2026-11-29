@@ -89,6 +89,33 @@ testls --starttls xmpp --sni example.com xmpp.example.com
 testls --mx example.com
 ```
 
+## Check HTTP/3 over QUIC
+
+```bash
+# Check a UDP-only origin without starting a TCP scan
+testls http3 example.com:8443
+
+# Include the same exchange in a normal scan and save the evidence as JSON
+testls --http3 --format json example.com:8443
+```
+
+The check connects to the target's UDP address and port (443 by default),
+authenticates the name or IP against the primary CA store, negotiates `h3`,
+and sends `HEAD /`. A final response, even 404, confirms HTTP/3. The
+`Alt-Svc` headers observed on TCP are separate advertisements: the check
+does not follow them or HTTP redirects. A timeout, certificate error, or QUIC
+handshake without a final HTTP response is **inconclusive**. The check also
+stops as inconclusive if it receives more than 1 MiB of UDP payloads across
+the handshake and all streams combined.
+
+The standalone command uses the first eligible target address and supports
+`--resolve`, `--sni`, `--source-ip`, `--ca-file` and `--system-roots`.
+`--connect-timeout` bounds the QUIC handshake and `--read-timeout` bounds the
+HTTP/3 exchange. Standalone exits 0 for confirmed, 2 otherwise. In a normal
+scan the observation does not affect findings, grade or exit status. No
+profile enables the check by default; it requires direct HTTPS and cannot
+be combined with `--proxy`, `--starttls` or `--mx`.
+
 ## CAA issuance policy
 
 `testls --caa www.example.com` asks the system DNS resolver for current CAA

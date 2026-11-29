@@ -151,6 +151,12 @@ impl TrustStore {
         self.public
     }
 
+    /// Anchors selected by this policy, for authenticated native client connections.
+    #[must_use]
+    pub fn anchors(&self) -> &[TrustAnchor<'static>] {
+        &self.anchors
+    }
+
     /// Checks for a server-authentication path from the presented chain to
     /// these roots. Returns `None` when no leaf can be evaluated.
     /// Like the primary trust check, this excludes hostname matching and

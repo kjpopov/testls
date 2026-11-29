@@ -52,6 +52,8 @@ pub struct Report<'a> {
     pub caa: Option<&'a CaaResult>,
     /// TLSA service records and any leaf comparisons, omitted unless requested.
     pub tlsa: Option<&'a TlsaResult>,
+    /// Result of the optional authenticated HTTP/3 exchange.
+    pub http3: Option<testls_probe::Http3Result>,
     /// Reply to `GET /`, or why it could not be fetched.
     pub http: &'a Result<HttpResponse, String>,
     /// Revocation checks against the issuer's services, or why they could
@@ -108,6 +110,9 @@ struct Document<'a> {
     /// TLSA evidence for the TCP service.
     #[serde(skip_serializing_if = "Option::is_none")]
     tlsa: Option<TlsaJson<'a>>,
+    /// HTTP/3 exchange; separate from `http.alt_svc` advertisements.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    http3: Option<Http3Json>,
     /// HTTP security headers result.
     http: HttpJson<'a>,
     /// Revocation check result, or `null` when not requested.
@@ -124,6 +129,26 @@ struct Document<'a> {
     findings: Vec<FindingJson<'a>>,
     /// Suppressed findings, most severe first.
     suppressed: Vec<SuppressedJson<'a>>,
+}
+
+/// Evidence from an HTTP/3 exchange at the requested UDP endpoint.
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum Http3Json {
+    Confirmed { response_status: u16 },
+    Inconclusive { reason: &'static str },
+}
+
+impl From<testls_probe::Http3Result> for Http3Json {
+    /// Keep the status code only when final headers were received.
+    fn from(result: testls_probe::Http3Result) -> Self {
+        match result {
+            testls_probe::Http3Result::Confirmed(response_status) => {
+                Self::Confirmed { response_status }
+            }
+            testls_probe::Http3Result::Inconclusive(reason) => Self::Inconclusive { reason },
+        }
+    }
 }
 
 /// Distinguishes a negative CAA result from missing evidence.
@@ -621,6 +646,7 @@ pub fn render(report: &Report<'_>) -> String {
         certificate: certificate(report.certificate),
         caa: report.caa.map(Into::into),
         tlsa: report.tlsa.map(Into::into),
+        http3: report.http3.map(Into::into),
         http: http(report.http),
         revocation: report.revocation.map(revocation),
         vulnerabilities: report.vulnerabilities.iter().map(vulnerability).collect(),
@@ -1158,6 +1184,7 @@ mod tests {
             revocation: None,
             caa: None,
             tlsa: None,
+            http3: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1262,6 +1289,7 @@ mod tests {
             revocation: None,
             caa: None,
             tlsa: None,
+            http3: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1327,6 +1355,7 @@ mod tests {
             revocation: None,
             caa: None,
             tlsa: None,
+            http3: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),
@@ -1385,6 +1414,7 @@ mod tests {
             revocation: None,
             caa: None,
             tlsa: None,
+            http3: None,
             vulnerabilities: &[],
             intolerance: &Err("skipped".into()),
             details: &Err("skipped".into()),

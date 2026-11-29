@@ -88,19 +88,29 @@ fn handle(config: Arc<ServerConfig>, mut stream: TcpStream) {
 #[test]
 fn json_reports_http_extras() {
     let addr = serve();
-    let out = Command::new(env!("CARGO_BIN_EXE_testls"))
-        .arg(addr.to_string())
-        .args([
-            "--sni",
-            "localhost",
-            "--format",
-            "json",
-            "--fail-on",
-            "critical",
-        ])
-        .output()
-        .expect("run testls");
+    let _silent = std::net::UdpSocket::bind(addr).expect("silent UDP endpoint");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_testls"));
+    cmd.arg(addr.to_string()).args([
+        "--sni",
+        "localhost",
+        "--format",
+        "json",
+        "--fail-on",
+        "critical",
+    ]);
+    let out = cmd.output().expect("run testls");
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON output");
+    assert!(v.get("http3").is_none());
+    let opted = cmd
+        .args(["--http3", "--connect-timeout", "1"])
+        .output()
+        .unwrap();
+    let checked: serde_json::Value = serde_json::from_slice(&opted.stdout).unwrap();
+    assert_eq!(out.status.code(), opted.status.code());
+    assert_eq!(checked["http3"]["status"], "inconclusive");
+    assert_eq!(checked["http"]["alt_svc"], v["http"]["alt_svc"]);
+    assert_eq!(checked["findings"], v["findings"]);
+    assert_eq!(checked["grade"], v["grade"]);
     let http = &v["http"];
     assert_eq!(http["status"], 200, "{http}");
     assert_eq!(

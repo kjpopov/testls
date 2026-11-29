@@ -12,6 +12,11 @@ authors.workspace = true
 testls-data.workspace = true
 testls-wire.workspace = true
 getrandom.workspace = true
+bytes.workspace = true
+h3.workspace = true
+h3-quinn.workspace = true
+http.workspace = true
+quinn.workspace = true
 futures-util = { workspace = true, features = ["alloc"] }
 num-bigint.workspace = true
 tokio = { workspace = true, features = ["net", "io-util", "time", "sync"] }
