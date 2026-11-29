@@ -48,11 +48,23 @@ use sections::{
     suite_sections,
 };
 
+/// How a scan should obtain HTTP/3 evidence in addition to TCP advertisements.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Http3Policy {
+    /// No direct UDP traffic.
+    #[default]
+    Disabled,
+    /// Authenticate the requested endpoint and send one HEAD request.
+    DirectHead,
+}
+
 /// What to scan beyond the address itself. Start from
 /// [`Options::default`] and set the fields you need.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Options {
+    /// Request a separate HTTP/3 exchange on the target's UDP port.
+    pub http3: Http3Policy,
     /// Fetch public HTTP caIssuers intermediates for a separate path check.
     pub aia: AiaPolicy,
     /// Query CAA for the scan's DNS identity; disabled in all profiles by default.
@@ -102,6 +114,8 @@ pub enum Event<'a> {
     Revocation(&'a Result<Vec<RevocationCheck>, String>),
     /// Reply to `GET /`, or why it could not be fetched.
     Http(&'a Result<HttpResponse, String>),
+    /// Direct HTTP/3 exchange, independent of TCP Alt-Svc advertisements.
+    Http3(testls_probe::Http3Result),
     /// Why HTTP headers were not fetched at all, such as STARTTLS.
     HttpSkipped(&'a str),
     /// Named vulnerability verdicts.
@@ -126,6 +140,7 @@ impl Event<'_> {
             Self::Tlsa(_) => "tlsa",
             Self::Revocation(_) => "revocation",
             Self::Http(_) | Self::HttpSkipped(_) => "http",
+            Self::Http3(_) => "http3",
             Self::Vulnerabilities(_) => "vulnerabilities",
             Self::Intolerance(_) => "intolerance",
             Self::Details(_) => "details",
@@ -155,6 +170,7 @@ impl Event<'_> {
             Self::Tlsa(t) => text::tlsa(t),
             Self::Revocation(r) => text::revocation(r, paint),
             Self::Http(h) => text::http(h, paint),
+            Self::Http3(result) => text::http3(result),
             Self::HttpSkipped(reason) => format!("HTTP headers: {reason}"),
             Self::Vulnerabilities(v) => text::vulnerabilities(v, paint),
             Self::Intolerance(i) => text::intolerance(i, paint),
@@ -216,6 +232,8 @@ pub struct Scan {
     pub revocation: Option<Result<Vec<RevocationCheck>, String>>,
     /// Reply to `GET /`, or why it was not fetched.
     pub http: Result<HttpResponse, String>,
+    /// HTTP/3 exchange, present only when requested.
+    pub http3: Option<testls_probe::Http3Result>,
     /// Named vulnerability verdicts.
     pub vulnerabilities: Vec<Vulnerability>,
     /// `ClientHello` tolerance, or why it was not tested.
@@ -226,6 +244,15 @@ pub struct Scan {
     pub grade: Grade,
     /// All findings in scan order, `ok` ones included.
     pub findings: Vec<Finding>,
+}
+
+/// Check one UDP endpoint even when the target has no TCP listener.
+pub async fn http3(
+    transport: &Transport,
+    sni: Option<&str>,
+    store: &TrustStore,
+) -> testls_probe::Http3Result {
+    testls_probe::probe_http3(transport, sni, store.anchors().iter().cloned().collect()).await
 }
 
 /// Scans the server at `transport` with `options`, checking certificates
@@ -323,6 +350,13 @@ async fn scan_target(
     )
     .await;
     let measured_parts = (&protocols[..], &ciphers[..], &key_exchange[..]);
+    let http3 = if options.http3 == Http3Policy::DirectHead {
+        let result = Box::pin(http3(&transport, sni, store)).await;
+        on_event(Event::Http3(result));
+        Some(result)
+    } else {
+        None
+    };
     findings.extend(policy_section(
         options,
         measured_parts,
@@ -345,6 +379,7 @@ async fn scan_target(
         chain,
         revocation,
         http,
+        http3,
         vulnerabilities,
         intolerance,
         details,

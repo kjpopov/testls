@@ -38,7 +38,12 @@ tokio = { workspace = true, features = ["macros", "rt", "net", "signal", "sync",
 toml.workspace = true
 
 [dev-dependencies]
+bytes.workspace = true
+h3.workspace = true
+h3-quinn.workspace = true
+http.workspace = true
 num-bigint.workspace = true
+quinn.workspace = true
 rustls.workspace = true
 x509-parser.workspace = true
 

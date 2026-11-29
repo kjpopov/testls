@@ -321,6 +321,19 @@ pub fn revocation(section: &Result<Vec<RevocationCheck>, String>, paint: Painter
     out
 }
 
+/// Show HTTP/3 application evidence separately from any Alt-Svc header.
+#[must_use]
+pub fn http3(result: testls_probe::Http3Result) -> String {
+    match result {
+        testls_probe::Http3Result::Confirmed(code) => {
+            format!("HTTP/3: confirmed (HEAD / returned {code})\n")
+        }
+        testls_probe::Http3Result::Inconclusive(reason) => {
+            format!("HTTP/3: inconclusive ({})\n", printable(reason))
+        }
+    }
+}
+
 /// Shows current CAA observations separately from certificate trust.
 #[must_use]
 pub fn caa(result: &CaaResult) -> String {

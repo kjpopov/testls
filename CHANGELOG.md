@@ -8,6 +8,10 @@ All notable changes to `testls` are listed here. The format follows
 
 ### Added
 
+- `testls http3 HOST[:PORT]` checks a UDP-only HTTPS origin; `--http3` adds
+  the same check to a normal scan. Only a final response over authenticated
+  HTTP/3 confirms support. Rust `Scan` and `json::Report` literals can add
+  `http3: None`; exhaustive scan event matches must handle `Event::Http3`.
 - `--aia` reports whether fetching missing DER intermediates completes a path
   to the primary trust store. The presented chain and grade are unchanged.
   Rust `CertificateSection` literals can add `aia: None`.
