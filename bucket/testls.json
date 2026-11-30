@@ -1,13 +1,13 @@
 {
-    "version": "0.6.2",
+    "version": "0.6.3",
     "description": "TLS/SSL scanner for the web era, inspired by testssl.sh.",
     "homepage": "https://github.com/kjpopov/testls",
     "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/kjpopov/testls/releases/download/v0.6.2/testls-v0.6.2-x86_64-pc-windows-msvc.zip",
-            "hash": "212bed7aa24fbb22f17af6935ef9b4515a60a802a81f9c7767174831b09cc5fc",
-            "extract_dir": "testls-v0.6.2-x86_64-pc-windows-msvc"
+            "url": "https://github.com/kjpopov/testls/releases/download/v0.6.3/testls-v0.6.3-x86_64-pc-windows-msvc.zip",
+            "hash": "326ce166c4044fc8d05a0fe423770ed67ee7edc1d83c3f6b2f5e1ca09c3debbb",
+            "extract_dir": "testls-v0.6.3-x86_64-pc-windows-msvc"
         }
     },
     "bin": "testls.exe",

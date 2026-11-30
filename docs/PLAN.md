@@ -195,7 +195,7 @@ piece in its own PR; tick the release only after the tagged workflow passes.
 - [x] HTTP/3 (QUIC) detection: `--http3` and standalone `testls http3` confirm a final response (#114).
 - [x] Encrypted Client Hello detection: `--ech` distinguishes an HTTPS DNS advertisement from authenticated acceptance (#114).
 - [x] DTLS detection: `--dtls` and standalone `testls dtls` confirm a certificate-authenticated UDP handshake (#114).
-- [ ] Released as v0.6.3.
+- [x] Released as [v0.6.3](https://github.com/kjpopov/testls/releases/tag/v0.6.3).
 
 ### v0.7 — Monitoring (sketch)
 - Target groups with owners, expiry dashboard, scheduled rescans with diff
