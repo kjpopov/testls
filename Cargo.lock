@@ -2058,7 +2058,7 @@ dependencies = [
  "rcgen",
  "rkyv",
  "rtci-crypto",
- "rtci-shared 0.6.13",
+ "rtci-shared",
  "rustls",
  "rustls-webpki",
  "x509-parser 0.16.0",
@@ -2077,24 +2077,6 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
-]
-
-[[package]]
-name = "rtci-shared"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7376b337fac434b625204c7f12467222c7518c6e2df80fa8b2b70305b51a0263"
-dependencies = [
- "bitflags 1.3.2",
- "bytes",
- "libc",
- "nix",
- "rand",
- "serde",
- "substring",
- "thiserror 2.0.21",
- "url",
- "winapi",
 ]
 
 [[package]]
@@ -2584,7 +2566,7 @@ dependencies = [
  "num-bigint 0.5.1",
  "quinn",
  "rtci-dtls",
- "rtci-shared 0.4.1",
+ "rtci-shared",
  "rustls",
  "serde",
  "serde_json",
@@ -2633,7 +2615,7 @@ dependencies = [
  "quinn",
  "ring",
  "rtci-dtls",
- "rtci-shared 0.4.1",
+ "rtci-shared",
  "rustls",
  "testls-data",
  "testls-wire",
