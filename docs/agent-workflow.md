@@ -84,6 +84,10 @@ instead, the PR may merge without approval under the second rule above, and
 you must point the maintainer to the explanation. Always read every
 review body before merging: a maintainer `TODO` review was once missed.
 
+Dependabot PRs: CodeRabbit skips them on GitHub. A clean local CodeRabbit
+run on the PR's commits (vs `main`, no unrefuted critical or major finding),
+green CI and merge state `CLEAN` are enough.
+
 ## Answering comments
 
 - Collect every comment of a round (inline, outside-diff, nitpick) first,

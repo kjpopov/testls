@@ -4,6 +4,24 @@ State left by the last agent session for the next one. Read this right
 after [AGENTS.md](../AGENTS.md) (then [agent-workflow.md](agent-workflow.md)
 if `gh` is allowed); update it when a session ends.
 
+## State (2026-12-16)
+
+- Dependency round: #224 (dtolnay/rust-toolchain) merged; this fixed zizmor
+  `ref-version-mismatch` on all PRs (the `v1` tag moved). #225 (cargo-minor,
+  rustls 0.23.49) merged with `testls_probe::ring_provider()` wrapping the
+  deprecated ring provider (interim). #231 replaces it with the aws-lc-rs
+  provider (`crypto_provider()`, X25519MLKEM768 first, decision #116,
+  supersedes #14). #226 merged rtci-dtls and
+  rtci-shared 0.6.x together (root and fuzz lockfiles); #227-#229 closed as
+  superseded; dependabot now groups `rtci-*`. #223 (taiki-e/install-action)
+  was recreated on top of #224.
+- Hosted macOS runners sometimes cancel jobs (capacity); rerun with
+  `gh run rerun ID --failed`. Repo has no auto-merge.
+- CodeRabbit skips Dependabot PRs; the maintainer accepts a local CodeRabbit
+  run instead (rule in `agent-workflow.md`).
+- Local podman: integration tests need `DOCKER_HOST` set to the podman
+  machine API socket (`podman machine inspect`).
+
 ## State (2026-11-29)
 
 - **[v0.6.3](https://github.com/kjpopov/testls/releases/tag/v0.6.3)** shipped
