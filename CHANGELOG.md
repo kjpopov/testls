@@ -12,6 +12,9 @@ All notable changes to `testls` are listed here. The format follows
   provider instead of ring and offer the X25519MLKEM768 hybrid post-quantum
   key exchange first. Building from source needs a C toolchain for aws-lc-sys on
   every target (already true since ECH support).
+- The certificate fetch verifies P-521 and ML-DSA handshake signatures; a
+  bad one now fails the fetch (`cert.error`) instead of being reported as
+  `cert.signature_unverified`.
 
 ## [0.6.3] - 2026-11-29
 

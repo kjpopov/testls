@@ -33,8 +33,8 @@ pub struct CertificateChain {
     /// RFC 8446 §4.4.2.1), if the server sent one.
     pub ocsp_response: Option<Vec<u8>>,
     /// Whether the handshake signature was verified against the leaf key.
-    /// `false` when ring cannot check the key (ML-DSA, RSA under 2048 bits,
-    /// P-521, Ed448) and the scheme fits it.
+    /// `false` when the crypto provider cannot check the key (RSA under 2048
+    /// bits, Ed448) and the scheme fits it.
     pub signature_verified: bool,
 }
 
@@ -118,7 +118,7 @@ pub(crate) fn tls12_client_config() -> ClientConfig {
     let verifier = Arc::new(AcceptAll::new());
     ClientConfig::builder_with_provider(verifier.provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS12])
-        .expect("ring supports TLS 1.2")
+        .expect("the provider supports TLS 1.2")
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth()
@@ -129,7 +129,7 @@ pub(crate) fn tls13_client_config() -> ClientConfig {
     let verifier = Arc::new(AcceptAll::new());
     ClientConfig::builder_with_provider(verifier.provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])
-        .expect("ring supports TLS 1.3")
+        .expect("the provider supports TLS 1.3")
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth()
@@ -142,25 +142,18 @@ pub(crate) fn tls13_client_config() -> ClientConfig {
 fn config_with(verifier: Arc<AcceptAll>) -> ClientConfig {
     ClientConfig::builder_with_provider(verifier.provider.clone())
         .with_safe_default_protocol_versions()
-        .expect("ring supports the default protocol versions")
+        .expect("the provider supports the default protocol versions")
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth()
 }
 
-/// Signature schemes ring cannot verify, advertised so servers whose only
-/// certificate uses them still send their chain (IANA TLS `SignatureScheme`
-/// registry: 0x0603 P-521, 0x0808 Ed448, 0x0904-0x0906 ML-DSA).
-/// In TLS 1.2 rustls only takes the schemes of the cipher suite's
-/// signature algorithm, which ring lacks for Ed448, so an Ed448 server still
-/// fails the TLS 1.2 fetch.
-const UNVERIFIABLE_SCHEMES: [SignatureScheme; 5] = [
-    SignatureScheme::ECDSA_NISTP521_SHA512,
-    SignatureScheme::ED448,
-    SignatureScheme::ML_DSA_44,
-    SignatureScheme::ML_DSA_65,
-    SignatureScheme::ML_DSA_87,
-];
+/// Signature schemes the crypto provider cannot verify, advertised so servers
+/// whose only certificate uses them still send their chain (IANA TLS
+/// `SignatureScheme` registry: 0x0808 Ed448). In TLS 1.2 rustls only takes
+/// the schemes of the cipher suite's signature algorithm, which the provider
+/// lacks for Ed448, so an Ed448 server still fails the TLS 1.2 fetch.
+const UNVERIFIABLE_SCHEMES: [SignatureScheme; 1] = [SignatureScheme::ED448];
 
 /// Verifier that accepts any certificate, rejects handshake signatures that
 /// do not match the leaf key, and keeps the stapled OCSP response.
@@ -175,7 +168,7 @@ struct AcceptAll {
 }
 
 impl AcceptAll {
-    /// Verifier using the ring provider, with nothing recorded yet.
+    /// Verifier using the shared crypto provider, with nothing recorded yet.
     fn new() -> Self {
         Self {
             provider: Arc::new(crate::crypto_provider()),
@@ -200,21 +193,19 @@ impl AcceptAll {
     /// Turns a signature verification `result` into the verifier's answer.
     ///
     /// A failed check fails the handshake: the peer may not hold the key of
-    /// the certificate it presented. The one exception is a leaf key ring
-    /// cannot verify, signed with a scheme that fits that key (see
+    /// the certificate it presented. The one exception is a leaf key the
+    /// provider cannot verify, signed with a scheme that fits that key (see
     /// [`unverifiable`]); it is accepted and recorded as unverified, so weak
-    /// or post-quantum servers are still reported. `tls12` is set for a
-    /// TLS 1.2 handshake.
+    /// or Ed448 servers are still reported.
     fn check(
         &self,
         result: Result<HandshakeSignatureValid, rustls::Error>,
         cert: &CertificateDer<'_>,
         scheme: SignatureScheme,
-        tls12: bool,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         match result {
             Ok(valid) => Ok(valid),
-            Err(_) if unverifiable(cert, scheme, tls12) => {
+            Err(_) if unverifiable(cert, scheme) => {
                 self.unverified.store(true, Ordering::Relaxed);
                 Ok(HandshakeSignatureValid::assertion())
             }
@@ -223,29 +214,18 @@ impl AcceptAll {
     }
 }
 
-/// OID of the P-521 curve (RFC 5480).
-const P521_OID: &str = "1.3.132.0.35";
-
-/// Whether `cert` has a key ring cannot verify and `scheme` fits that key.
+/// Whether `cert` has a key the crypto provider cannot verify and `scheme`
+/// fits that key.
 ///
-/// Covers RSA keys under 2048 bits with an RSA scheme, P-521 with
-/// `ecdsa_secp521r1_sha512`, Ed448 with `ed448`, and ML-DSA with the scheme
-/// of the same parameter set. In TLS 1.2 (`tls12`) ECDSA schemes only name
-/// the hash (RFC 8446 §4.2.3), so P-521 with any ECDSA scheme and any curve
-/// with SHA-512 also count; ring has neither. Key OIDs: RFC 8017 (RSA),
-/// RFC 5480 (EC curves), RFC 8410 (Ed448), RFC 9881 (ML-DSA).
-fn unverifiable(cert: &CertificateDer<'_>, scheme: SignatureScheme, tls12: bool) -> bool {
+/// Covers RSA keys under 2048 bits with an RSA scheme and Ed448 with `ed448`.
+/// AWS-LC verifies P-521 and ML-DSA, so a failed check for those keys is a
+/// bad signature (decision #116). Key OIDs: RFC 8017 (RSA), RFC 8410 (Ed448).
+fn unverifiable(cert: &CertificateDer<'_>, scheme: SignatureScheme) -> bool {
     let Ok((_, cert)) = x509_parser::parse_x509_certificate(cert.as_ref()) else {
         return false;
     };
     let spki = cert.public_key();
     let key = spki.algorithm.algorithm.to_id_string();
-    let curve = spki
-        .algorithm
-        .parameters
-        .as_ref()
-        .and_then(|p| p.as_oid().ok())
-        .map(|oid| oid.to_id_string());
     match (key.as_str(), scheme) {
         (
             "1.2.840.113549.1.1.1",
@@ -257,17 +237,7 @@ fn unverifiable(cert: &CertificateDer<'_>, scheme: SignatureScheme, tls12: bool)
             | SignatureScheme::RSA_PSS_SHA384
             | SignatureScheme::RSA_PSS_SHA512,
         ) => matches!(spki.parsed(), Ok(PublicKey::RSA(k)) if k.key_size() < 2048),
-        ("1.2.840.10045.2.1", SignatureScheme::ECDSA_NISTP521_SHA512) => {
-            tls12 || curve.as_deref() == Some(P521_OID)
-        }
-        (
-            "1.2.840.10045.2.1",
-            SignatureScheme::ECDSA_NISTP256_SHA256 | SignatureScheme::ECDSA_NISTP384_SHA384,
-        ) => tls12 && curve.as_deref() == Some(P521_OID),
-        ("1.3.101.113", SignatureScheme::ED448)
-        | ("2.16.840.1.101.3.4.3.17", SignatureScheme::ML_DSA_44)
-        | ("2.16.840.1.101.3.4.3.18", SignatureScheme::ML_DSA_65)
-        | ("2.16.840.1.101.3.4.3.19", SignatureScheme::ML_DSA_87) => true,
+        ("1.3.101.113", SignatureScheme::ED448) => true,
         _ => false,
     }
 }
@@ -306,7 +276,7 @@ impl ServerCertVerifier for AcceptAll {
             dss,
             &self.provider.signature_verification_algorithms,
         );
-        self.check(result, cert, dss.scheme, true)
+        self.check(result, cert, dss.scheme)
     }
 
     /// Checks the TLS 1.3 handshake signature against the leaf key; see
@@ -323,7 +293,7 @@ impl ServerCertVerifier for AcceptAll {
             dss,
             &self.provider.signature_verification_algorithms,
         );
-        self.check(result, cert, dss.scheme, false)
+        self.check(result, cert, dss.scheme)
     }
 
     /// Advertises every scheme the crypto provider knows plus
@@ -402,29 +372,39 @@ mod tests {
         addr
     }
 
-    /// P-521, Ed448 and ML-DSA schemes are advertised once, next to the
-    /// provider's schemes.
+    /// The Ed448 scheme is advertised once, next to the provider's schemes,
+    /// which include P-521 and ML-DSA.
     #[test]
     fn advertises_unverifiable_schemes() {
         let schemes = AcceptAll::new().supported_verify_schemes();
         for scheme in UNVERIFIABLE_SCHEMES {
             assert_eq!(schemes.iter().filter(|s| **s == scheme).count(), 1);
         }
-        assert!(schemes.contains(&SignatureScheme::ECDSA_NISTP256_SHA256));
+        for scheme in [
+            SignatureScheme::ECDSA_NISTP256_SHA256,
+            SignatureScheme::ECDSA_NISTP521_SHA512,
+            SignatureScheme::ML_DSA_65,
+        ] {
+            assert!(schemes.contains(&scheme), "{scheme:?}");
+        }
     }
 
-    /// Failed checks fail the handshake, except for a key ring cannot verify
-    /// signed with a scheme that fits it; that is recorded as unverified.
+    /// Failed checks fail the handshake, except for a key the provider cannot
+    /// verify signed with a scheme that fits it; that is recorded as
+    /// unverified. P-521 and ML-DSA keys are verified, so failures fail.
     #[test]
     fn checks_signature_results() {
         let p256 = CertificateDer::from(CERT.to_vec());
         let rsa1024 = CertificateDer::from(RSA1024_CERT.to_vec());
+        let mldsa_cert = CertificateDer::from(MLDSA65_CERT.to_vec());
+        let p521 = CertificateDer::from(P521_CERT.to_vec());
+        let ed448 = CertificateDer::from(ED448_CERT.to_vec());
         let bad = || {
             Err(rustls::Error::InvalidCertificate(
                 CertificateError::BadSignature,
             ))
         };
-        // rustls reports schemes ring lacks, such as ML-DSA, this way.
+        // rustls reports schemes the provider lacks, such as Ed448, this way.
         let unsupported = || {
             Err(rustls::Error::PeerMisbehaved(
                 rustls::PeerMisbehaved::SignedHandshakeWithUnadvertisedSigScheme,
@@ -438,89 +418,31 @@ mod tests {
                 },
             ))
         };
+        let ecdsa = SignatureScheme::ECDSA_NISTP256_SHA256;
+        let p521_scheme = SignatureScheme::ECDSA_NISTP521_SHA512;
+        let mldsa = SignatureScheme::ML_DSA_65;
+        let rsa = SignatureScheme::RSA_PSS_SHA256;
+        let ed448_scheme = SignatureScheme::ED448;
 
         let verifier = AcceptAll::new();
         let ok = Ok(HandshakeSignatureValid::assertion());
-        let ecdsa = SignatureScheme::ECDSA_NISTP256_SHA256;
-        assert!(verifier.check(ok, &p256, ecdsa, false).is_ok());
-        assert!(verifier.check(bad(), &p256, ecdsa, false).is_err());
-        // A P-256 leaf with an ML-DSA or RSA scheme is a mismatch.
-        let mldsa = SignatureScheme::ML_DSA_65;
-        assert!(verifier.check(unsupported(), &p256, mldsa, false).is_err());
-        let rsa = SignatureScheme::RSA_PSS_SHA256;
-        assert!(verifier.check(mismatch(), &p256, rsa, false).is_err());
-        assert!(verifier.check(bad(), &rsa1024, ecdsa, false).is_err());
+        assert!(verifier.check(ok, &p256, ecdsa).is_ok());
+        assert!(verifier.check(bad(), &p256, ecdsa).is_err());
+        assert!(verifier.check(unsupported(), &p256, mldsa).is_err());
+        assert!(verifier.check(mismatch(), &p256, rsa).is_err());
+        assert!(verifier.check(bad(), &rsa1024, ecdsa).is_err());
+        assert!(verifier.check(bad(), &mldsa_cert, mldsa).is_err());
+        assert!(verifier.check(bad(), &p521, p521_scheme).is_err());
+        assert!(verifier.check(mismatch(), &p521, ecdsa).is_err());
+        assert!(verifier.check(unsupported(), &p521, ed448_scheme).is_err());
+        assert!(verifier.check(unsupported(), &ed448, mldsa).is_err());
         assert!(verifier.signature_verified());
 
-        let mldsa_cert = CertificateDer::from(MLDSA65_CERT.to_vec());
-        let mldsa44 = SignatureScheme::ML_DSA_44;
-        assert!(
-            verifier
-                .check(unsupported(), &mldsa_cert, mldsa44, false)
-                .is_err()
-        );
-        assert!(verifier.signature_verified());
-
-        assert!(verifier.check(bad(), &rsa1024, rsa, false).is_ok());
+        assert!(verifier.check(bad(), &rsa1024, rsa).is_ok());
         assert!(!verifier.signature_verified());
 
         let verifier = AcceptAll::new();
-        assert!(
-            verifier
-                .check(unsupported(), &mldsa_cert, mldsa, false)
-                .is_ok()
-        );
-        assert!(!verifier.signature_verified());
-
-        let p521 = CertificateDer::from(P521_CERT.to_vec());
-        let ed448 = CertificateDer::from(ED448_CERT.to_vec());
-        let verifier = AcceptAll::new();
-        let ed448_scheme = SignatureScheme::ED448;
-        assert!(
-            verifier
-                .check(unsupported(), &p521, ed448_scheme, false)
-                .is_err()
-        );
-        assert!(verifier.check(unsupported(), &ed448, mldsa, false).is_err());
-        assert!(verifier.signature_verified());
-        let p521_scheme = SignatureScheme::ECDSA_NISTP521_SHA512;
-        assert!(
-            verifier
-                .check(unsupported(), &p521, p521_scheme, false)
-                .is_ok()
-        );
-        assert!(!verifier.signature_verified());
-        let verifier = AcceptAll::new();
-        assert!(
-            verifier
-                .check(unsupported(), &ed448, ed448_scheme, false)
-                .is_ok()
-        );
-        assert!(!verifier.signature_verified());
-
-        // TLS 1.2 ECDSA schemes name only the hash, so P-256 with SHA-512 and
-        // P-521 with SHA-256 fit; TLS 1.3 binds the curve.
-        let verifier = AcceptAll::new();
-        assert!(
-            verifier
-                .check(unsupported(), &p256, p521_scheme, false)
-                .is_err()
-        );
-        assert!(verifier.check(unsupported(), &p521, ecdsa, false).is_err());
-        assert!(
-            verifier
-                .check(unsupported(), &rsa1024, p521_scheme, true)
-                .is_err()
-        );
-        assert!(verifier.signature_verified());
-        assert!(
-            verifier
-                .check(unsupported(), &p256, p521_scheme, true)
-                .is_ok()
-        );
-        assert!(!verifier.signature_verified());
-        let verifier = AcceptAll::new();
-        assert!(verifier.check(mismatch(), &p521, ecdsa, true).is_ok());
+        assert!(verifier.check(unsupported(), &ed448, ed448_scheme).is_ok());
         assert!(!verifier.signature_verified());
     }
 
@@ -568,8 +490,7 @@ mod tests {
         }
     }
 
-    /// Signing key that answers with a fixed ML-DSA-65 placeholder, standing
-    /// in for a post-quantum server ring cannot sign for.
+    /// Signing key that answers with a fixed, invalid ML-DSA-65 signature.
     #[derive(Debug)]
     struct FakeMlDsa;
 
@@ -591,7 +512,7 @@ mod tests {
     }
 
     impl rustls::sign::Signer for FakeMlDsa {
-        /// Returns placeholder bytes; the client cannot check them anyway.
+        /// Returns placeholder bytes, which are no valid signature.
         fn sign(&self, _message: &[u8]) -> Result<Vec<u8>, rustls::Error> {
             Ok(vec![0; 3309])
         }
@@ -602,10 +523,10 @@ mod tests {
         }
     }
 
-    /// A TLS 1.3 server with an ML-DSA-65 certificate keeps its chain, marked
-    /// as not verified.
+    /// A TLS 1.3 server with an ML-DSA-65 certificate and a bad signature
+    /// fails the fetch: the provider verifies ML-DSA.
     #[tokio::test]
-    async fn accepts_unverifiable_handshake() {
+    async fn rejects_bad_ml_dsa_handshake() {
         let certified = Arc::new(rustls::sign::CertifiedKey::new(
             vec![CertificateDer::from(MLDSA65_CERT.to_vec())],
             Arc::new(FakeMlDsa),
@@ -624,11 +545,8 @@ mod tests {
                 let _ = tls.shutdown().await;
             }
         });
-        let chain = fetch_certificates(&Transport::new(addr), Some("localhost"))
-            .await
-            .unwrap();
-        assert_eq!(chain.certificates, vec![MLDSA65_CERT.to_vec()]);
-        assert!(!chain.signature_verified);
+        let r = fetch_certificates(&Transport::new(addr), Some("localhost")).await;
+        assert!(r.is_err(), "{r:?}");
     }
 
     /// TLS 1.3 handshake returns the leaf certificate and version.
