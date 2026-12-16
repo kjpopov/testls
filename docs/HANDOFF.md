@@ -9,8 +9,9 @@ if `gh` is allowed); update it when a session ends.
 - Dependency round: #224 (dtolnay/rust-toolchain) merged; this fixed zizmor
   `ref-version-mismatch` on all PRs (the `v1` tag moved). #225 (cargo-minor,
   rustls 0.23.49) merged with `testls_probe::ring_provider()` wrapping the
-  deprecated ring provider (interim; the maintainer chose to move to the
-  aws-lc-rs provider next). #226 merged rtci-dtls and
+  deprecated ring provider (interim). #231 replaces it with the aws-lc-rs
+  provider (`crypto_provider()`, X25519MLKEM768 first, decision #116,
+  supersedes #14). #226 merged rtci-dtls and
   rtci-shared 0.6.x together (root and fuzz lockfiles); #227-#229 closed as
   superseded; dependabot now groups `rtci-*`. #223 (taiki-e/install-action)
   was recreated on top of #224.
