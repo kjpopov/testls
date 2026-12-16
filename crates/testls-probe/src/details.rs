@@ -302,7 +302,7 @@ mod tests {
     /// Starts a rustls server for TLS 1.2 and 1.3 that issues
     /// `tickets` session tickets allowing `early_data` bytes of 0-RTT.
     async fn serve_rustls(tickets: usize, early_data: u32) -> SocketAddr {
-        let mut config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+        let mut config = ServerConfig::builder_with_provider(Arc::new(crate::crypto_provider()))
             .with_protocol_versions(&[&rustls::version::TLS12, &rustls::version::TLS13])
             .unwrap()
             .with_no_client_auth()

@@ -72,7 +72,7 @@ pub async fn probe_ech(
         Ok(Err(result)) => return result,
         Err(_) => return EchResult::Inconclusive("HTTPS lookup timed out"),
     };
-    let Ok(builder) = ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+    let Ok(builder) = ClientConfig::builder_with_provider(Arc::new(crate::crypto_provider()))
         .with_ech(offer.config.into())
     else {
         return EchResult::Advertised("cannot configure ECH");

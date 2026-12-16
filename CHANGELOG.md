@@ -4,6 +4,15 @@ All notable changes to `testls` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- rustls-based probes, `--http3` and `testls serve` use the AWS-LC crypto
+  provider instead of ring and offer the X25519MLKEM768 hybrid post-quantum
+  key exchange first. Building from source needs a C toolchain for aws-lc-sys on
+  every target (already true since ECH support).
+
 ## [0.6.3] - 2026-11-29
 
 ### Added

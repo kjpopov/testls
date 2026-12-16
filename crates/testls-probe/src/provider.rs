@@ -2,28 +2,29 @@
 
 use rustls::crypto::CryptoProvider;
 
-/// Returns rustls' ring-backed crypto provider.
+/// Returns rustls' AWS-LC-backed crypto provider.
 ///
-/// rustls 0.23.48 deprecated `ring::default_provider` because ring has no
-/// post-quantum key exchange. testls keeps ring on purpose (decision #14 in
-/// `docs/PLAN.md`: no C toolchain for static musl and Windows builds), so the
-/// deprecation is silenced here, in one place, instead of at every caller.
+/// It offers the X25519MLKEM768 hybrid post-quantum key exchange first, as
+/// rustls' default provider does (decision #116 in `docs/PLAN.md`).
 #[must_use]
-pub fn ring_provider() -> CryptoProvider {
-    // Deprecated only for the missing post-quantum groups; see above.
-    #[allow(deprecated)]
-    rustls::crypto::ring::default_provider()
+pub fn crypto_provider() -> CryptoProvider {
+    rustls::crypto::aws_lc_rs::default_provider()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ring_provider;
+    use super::crypto_provider;
+    use rustls::NamedGroup;
 
-    /// The provider offers cipher suites and key exchange groups.
+    /// The provider offers cipher suites and leads with the hybrid
+    /// post-quantum group.
     #[test]
-    fn provider_is_usable() {
-        let provider = ring_provider();
+    fn provider_prefers_post_quantum() {
+        let provider = crypto_provider();
         assert_ne!(provider.cipher_suites.len(), 0);
-        assert_ne!(provider.kx_groups.len(), 0);
+        assert_eq!(
+            provider.kx_groups.first().map(|group| group.name()),
+            Some(NamedGroup::X25519MLKEM768)
+        );
     }
 }
