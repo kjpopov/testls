@@ -262,19 +262,18 @@ mod tests {
 
     /// TLS 1.2 acceptor that issues tickets, for scripted resumption tests.
     fn ticket_acceptor() -> TlsAcceptor {
-        let mut config =
-            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_protocol_versions(&[&rustls::version::TLS12])
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(
-                    vec![CertificateDer::from(
-                        include_bytes!("testdata/localhost.cert.der").to_vec(),
-                    )],
-                    PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
-                        .unwrap(),
-                )
-                .unwrap();
+        let mut config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS12])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![CertificateDer::from(
+                    include_bytes!("testdata/localhost.cert.der").to_vec(),
+                )],
+                PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
+                    .unwrap(),
+            )
+            .unwrap();
         config.ticketer = rustls::crypto::ring::Ticketer::new().unwrap();
         TlsAcceptor::from(Arc::new(config))
     }
@@ -425,19 +424,18 @@ mod tests {
     /// A real TLS server accepts the acquired ticket and echoes the short ID.
     #[tokio::test]
     async fn real_server_resumes_ticket() {
-        let mut config =
-            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_protocol_versions(&[&rustls::version::TLS12])
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(
-                    vec![CertificateDer::from(
-                        include_bytes!("testdata/localhost.cert.der").to_vec(),
-                    )],
-                    PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
-                        .unwrap(),
-                )
-                .unwrap();
+        let mut config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS12])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![CertificateDer::from(
+                    include_bytes!("testdata/localhost.cert.der").to_vec(),
+                )],
+                PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
+                    .unwrap(),
+            )
+            .unwrap();
         config.ticketer = rustls::crypto::ring::Ticketer::new().unwrap();
         let acceptor = TlsAcceptor::from(Arc::new(config));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -490,20 +488,18 @@ mod tests {
     #[tokio::test]
     async fn ticket_handshake_and_resumption() {
         for leak in [true, false] {
-            let mut config = ServerConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
-            ))
-            .with_protocol_versions(&[&rustls::version::TLS12])
-            .unwrap()
-            .with_no_client_auth()
-            .with_single_cert(
-                vec![CertificateDer::from(
-                    include_bytes!("testdata/localhost.cert.der").to_vec(),
-                )],
-                PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
-                    .unwrap(),
-            )
-            .unwrap();
+            let mut config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+                .with_protocol_versions(&[&rustls::version::TLS12])
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(
+                    vec![CertificateDer::from(
+                        include_bytes!("testdata/localhost.cert.der").to_vec(),
+                    )],
+                    PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
+                        .unwrap(),
+                )
+                .unwrap();
             config.ticketer = rustls::crypto::ring::Ticketer::new().unwrap();
             let acceptor = TlsAcceptor::from(Arc::new(config));
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

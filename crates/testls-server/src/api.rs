@@ -1034,7 +1034,7 @@ mod tests {
         use rustls::{ServerConfig, ServerConnection, StreamOwned};
         use std::io::Write;
 
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(testls_probe::ring_provider());
         let config = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()

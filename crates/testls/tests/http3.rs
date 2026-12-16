@@ -14,14 +14,13 @@ fn endpoint() -> quinn::Endpoint {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/servers/");
     let cert = CertificateDer::from_pem_file(format!("{dir}server.pem")).unwrap();
     let key = PrivateKeyDer::from_pem_file(format!("{dir}server.key")).unwrap();
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(vec![cert], key)
-    .unwrap();
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(Arc::new(testls_probe::ring_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], key)
+            .unwrap();
     tls.alpn_protocols = vec![b"h3".to_vec()];
     let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(tls).unwrap();
     quinn::Endpoint::server(

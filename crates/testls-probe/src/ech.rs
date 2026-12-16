@@ -15,7 +15,7 @@ use hickory_resolver::{
 use rustls::{
     ClientConfig, RootCertStore,
     client::{EchConfig, EchStatus},
-    crypto::{aws_lc_rs::hpke::ALL_SUPPORTED_SUITES, ring},
+    crypto::aws_lc_rs::hpke::ALL_SUPPORTED_SUITES,
     pki_types::{EchConfigListBytes, ServerName},
 };
 use std::sync::Arc;
@@ -72,7 +72,7 @@ pub async fn probe_ech(
         Ok(Err(result)) => return result,
         Err(_) => return EchResult::Inconclusive("HTTPS lookup timed out"),
     };
-    let Ok(builder) = ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+    let Ok(builder) = ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
         .with_ech(offer.config.into())
     else {
         return EchResult::Advertised("cannot configure ECH");

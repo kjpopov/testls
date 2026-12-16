@@ -85,12 +85,11 @@ async fn exchange_on(
     req: http::Request<()>,
     roots: RootCertStore,
 ) -> Result<u16, &'static str> {
-    let mut tls =
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|_| "cannot configure TLS 1.3")?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+    let mut tls = ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|_| "cannot configure TLS 1.3")?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     tls.alpn_protocols = vec![b"h3".to_vec()];
     let crypto = QuicClientConfig::try_from(tls).map_err(|_| "cannot configure QUIC TLS")?;
     let mut config = quinn::ClientConfig::new(Arc::new(crypto));

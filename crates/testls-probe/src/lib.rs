@@ -21,6 +21,7 @@ mod intolerance;
 mod mx;
 mod pacing;
 mod protocols;
+mod provider;
 mod response;
 mod robot;
 mod starttls;
@@ -58,6 +59,7 @@ pub use protocols::{
     Parallelism, ProtocolResult, ProtocolSupport, classify, detect_protocols,
     detect_protocols_with_limit, probe_protocol,
 };
+pub use provider::ring_provider;
 pub use response::HelloResponse;
 use response::ResponseParser;
 pub use robot::{probe_robot, probe_robot_flow};
