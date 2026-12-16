@@ -15,6 +15,9 @@ updates:
     commit-message:
       prefix: "deps"
     groups:
+      # rtci-dtls re-exports rtci-shared types, so both must move together.
+      rtci:
+        patterns: ["rtci-*"]
       # Patch and minor bumps land together; majors get their own PR.
       cargo-minor:
         update-types: [minor, patch]
