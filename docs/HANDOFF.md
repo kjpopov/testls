@@ -12,10 +12,14 @@ if `gh` is allowed); update it when a session ends.
   deprecated ring provider (decision #116). #226 merged rtci-dtls and
   rtci-shared 0.6.x together (root and fuzz lockfiles); #227-#229 closed as
   superseded; dependabot now groups `rtci-*`. #223 (taiki-e/install-action)
-  was waiting on `@dependabot recreate` to pick up #224.
+  was recreated on top of #224.
 - Hosted macOS runners sometimes cancel jobs (capacity); rerun with
-  `gh run rerun ID --failed`. Repo has no auto-merge; dependabot PRs get no
-  CodeRabbit review (skipped), so CLEAN plus green CI is enough to merge.
+  `gh run rerun ID --failed`. Repo has no auto-merge.
+- **Open question for the maintainer:** CodeRabbit skips Dependabot PRs, so
+  they never meet the review gate in `agent-workflow.md`. #224-#226 were
+  merged on CLEAN plus green CI and local CodeRabbit runs on the agent
+  commits. Decide whether that is the rule for Dependabot PRs or whether
+  they need a requested review (`@coderabbitai review`).
 - Local podman: integration tests need `DOCKER_HOST` set to the podman
   machine API socket (`podman machine inspect`).
 
