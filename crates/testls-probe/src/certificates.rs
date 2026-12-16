@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{CryptoProvider, ring};
+use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
 use testls_wire::ProtocolVersion;
@@ -178,7 +178,7 @@ impl AcceptAll {
     /// Verifier using the ring provider, with nothing recorded yet.
     fn new() -> Self {
         Self {
-            provider: Arc::new(ring::default_provider()),
+            provider: Arc::new(crate::ring_provider()),
             ocsp_response: Mutex::new(None),
             unverified: AtomicBool::new(false),
         }
@@ -380,7 +380,7 @@ mod tests {
         versions: &[&'static rustls::SupportedProtocolVersion],
         ocsp: Vec<u8>,
     ) -> SocketAddr {
-        let config = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        let config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
             .with_protocol_versions(versions)
             .unwrap()
             .with_no_client_auth()
@@ -543,14 +543,14 @@ mod tests {
     #[tokio::test]
     async fn rejects_wrong_handshake_key() {
         let key = PrivateKeyDer::try_from(WRONG_KEY.to_vec()).unwrap();
-        let key = ring::sign::any_supported_type(&key).unwrap();
+        let key = rustls::crypto::ring::sign::any_supported_type(&key).unwrap();
         let certified = Arc::new(rustls::sign::CertifiedKey::new(
             vec![CertificateDer::from(CERT.to_vec())],
             key,
         ));
         assert!(certified.keys_match().is_err());
         for version in [&rustls::version::TLS12, &rustls::version::TLS13] {
-            let config = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+            let config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
                 .with_protocol_versions(&[version])
                 .unwrap()
                 .with_no_client_auth()
@@ -610,7 +610,7 @@ mod tests {
             vec![CertificateDer::from(MLDSA65_CERT.to_vec())],
             Arc::new(FakeMlDsa),
         ));
-        let config = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        let config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
             .with_protocol_versions(&[&rustls::version::TLS13])
             .unwrap()
             .with_no_client_auth()

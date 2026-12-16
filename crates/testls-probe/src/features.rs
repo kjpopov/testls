@@ -438,19 +438,18 @@ mod tests {
         use std::sync::Arc;
         use tokio_rustls::TlsAcceptor;
 
-        let mut config =
-            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_protocol_versions(&[&rustls::version::TLS13])
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(
-                    vec![CertificateDer::from(
-                        include_bytes!("testdata/localhost.cert.der").to_vec(),
-                    )],
-                    PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
-                        .unwrap(),
-                )
-                .unwrap();
+        let mut config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![CertificateDer::from(
+                    include_bytes!("testdata/localhost.cert.der").to_vec(),
+                )],
+                PrivateKeyDer::try_from(include_bytes!("testdata/localhost.key.der").to_vec())
+                    .unwrap(),
+            )
+            .unwrap();
         config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
         let acceptor = TlsAcceptor::from(Arc::new(config));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
