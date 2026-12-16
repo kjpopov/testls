@@ -7,8 +7,9 @@ server with IMAP and POP3 STARTTLS (`Dockerfile.dovecot`, ports 14143 and
 14021), a Prosody server with XMPP STARTTLS (`Dockerfile.prosody`,
 port 15222), an OpenLDAP server with LDAP StartTLS (`Dockerfile.slapd`,
 port 14389), a PostgreSQL server with `SSLRequest`
-(`Dockerfile.postgres`, port 15432) and a MariaDB server with `SSLRequest`
-(`Dockerfile.mariadb`, port 13306) used by `crates/testls/tests/servers.rs`.
+(`Dockerfile.postgres`, port 15432), a MariaDB server with `SSLRequest`
+(`Dockerfile.mariadb`, port 13306) and a Cassandra server with direct-TLS
+CQL (`Dockerfile.cassandra`, port 19042) used by `crates/testls/tests/servers.rs`.
 
 `Dockerfile.heartbleed` builds historical OpenSSL releases (ports
 14435–14437). `Dockerfile.wolfssl` builds the wolfSSL example server for ROBOT

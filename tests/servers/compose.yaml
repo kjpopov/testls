@@ -143,6 +143,19 @@ services:
       fixtures:
         ipv4_address: 10.253.53.27
 
+  # Cassandra with client encryption: CQL is TLS from the first byte
+  # (no STARTTLS), TLS 1.2+.
+  cassandra:
+    build:
+      context: .
+      dockerfile: Dockerfile.cassandra
+    image: localhost/testls-cassandra
+    ports: ["127.0.0.1:19042:9042"]
+    <<: *fixture-dns
+    networks:
+      fixtures:
+        ipv4_address: 10.253.53.28
+
   # OpenSSL before/after the Heartbleed fix, accessible only on loopback.
   heartbleed:
     build:
