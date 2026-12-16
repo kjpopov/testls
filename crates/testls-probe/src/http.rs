@@ -234,7 +234,7 @@ mod tests {
     /// Starts a one-shot TLS server that records the request head and
     /// answers with `reply`.
     async fn serve(reply: &'static [u8]) -> (SocketAddr, tokio::task::JoinHandle<String>) {
-        let config = ServerConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+        let config = ServerConfig::builder_with_provider(Arc::new(crate::crypto_provider()))
             .with_safe_default_protocol_versions()
             .unwrap()
             .with_no_client_auth()

@@ -85,7 +85,7 @@ async fn exchange_on(
     req: http::Request<()>,
     roots: RootCertStore,
 ) -> Result<u16, &'static str> {
-    let mut tls = ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
+    let mut tls = ClientConfig::builder_with_provider(Arc::new(crate::crypto_provider()))
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|_| "cannot configure TLS 1.3")?
         .with_root_certificates(roots)

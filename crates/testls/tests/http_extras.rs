@@ -32,7 +32,7 @@ Connection: close\r\n\r\n";
 /// Starts a TLS server on a free port that answers every request with
 /// [`REPLY`]; failed handshakes from the raw probes are ignored.
 fn serve() -> SocketAddr {
-    let provider = Arc::new(testls_probe::ring_provider());
+    let provider = Arc::new(testls_probe::crypto_provider());
     let config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .expect("protocol versions")
