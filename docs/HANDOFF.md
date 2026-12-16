@@ -9,17 +9,15 @@ if `gh` is allowed); update it when a session ends.
 - Dependency round: #224 (dtolnay/rust-toolchain) merged; this fixed zizmor
   `ref-version-mismatch` on all PRs (the `v1` tag moved). #225 (cargo-minor,
   rustls 0.23.49) merged with `testls_probe::ring_provider()` wrapping the
-  deprecated ring provider (decision #116). #226 merged rtci-dtls and
+  deprecated ring provider (interim; the maintainer chose to move to the
+  aws-lc-rs provider next). #226 merged rtci-dtls and
   rtci-shared 0.6.x together (root and fuzz lockfiles); #227-#229 closed as
   superseded; dependabot now groups `rtci-*`. #223 (taiki-e/install-action)
   was recreated on top of #224.
 - Hosted macOS runners sometimes cancel jobs (capacity); rerun with
   `gh run rerun ID --failed`. Repo has no auto-merge.
-- **Open question for the maintainer:** CodeRabbit skips Dependabot PRs, so
-  they never meet the review gate in `agent-workflow.md`. #224-#226 were
-  merged on CLEAN plus green CI and local CodeRabbit runs on the agent
-  commits. Decide whether that is the rule for Dependabot PRs or whether
-  they need a requested review (`@coderabbitai review`).
+- CodeRabbit skips Dependabot PRs; the maintainer accepts a local CodeRabbit
+  run instead (rule in `agent-workflow.md`).
 - Local podman: integration tests need `DOCKER_HOST` set to the podman
   machine API socket (`podman machine inspect`).
 
