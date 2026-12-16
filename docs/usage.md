@@ -85,6 +85,13 @@ testls --starttls mysql db.example.com
 # domain differs from the host name
 testls --starttls xmpp --sni example.com xmpp.example.com
 
+# Cassandra/ScyllaDB (CQL), Redis, MongoDB and Couchbase have no STARTTLS:
+# their TLS ports speak TLS from the first byte, so scan them directly.
+# --profile quick skips the HTTP check, which otherwise waits for a
+# response these services never send and marks the grade incomplete
+testls --profile quick cassandra.example.com:9042
+testls --profile quick redis.example.com:6380
+
 # Every mail server (MX host) of a domain, with SMTP STARTTLS on port 25
 testls --mx example.com
 ```

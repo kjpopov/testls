@@ -37,7 +37,12 @@ const CA_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/servers/
 
 /// Blocks until `addr` accepts TCP connections; fails after 30 seconds.
 fn wait_for(addr: &str) {
-    let deadline = Instant::now() + Duration::from_secs(30);
+    wait_up_to(addr, Duration::from_secs(30));
+}
+
+/// Blocks until `addr` accepts TCP connections; fails after `limit`.
+fn wait_up_to(addr: &str, limit: Duration) {
+    let deadline = Instant::now() + limit;
     while !ready(addr) {
         assert!(Instant::now() < deadline, "server {addr} did not come up");
         sleep(Duration::from_millis(200));
@@ -917,6 +922,35 @@ fn other_starttls() {
         assert!(!s.has("cert.hostname_mismatch"), "{}", s.stdout);
         assert!(!s.has("cert.untrusted"), "{}", s.stdout);
     }
+}
+
+/// Cassandra CQL with client encryption: TLS from the first byte, so a plain
+/// direct scan (no `--starttls`) sees TLS 1.2+ and the trusted certificate.
+#[test]
+#[ignore = "needs tests/servers running"]
+fn cassandra_direct_tls() {
+    let addr = "127.0.0.1:19042";
+    // The JVM needs well over the default 30 s to open the CQL port.
+    wait_up_to(addr, Duration::from_secs(180));
+    let s = scan(
+        addr,
+        &[
+            "--sni",
+            "localhost",
+            "--ca-file",
+            CA_FILE,
+            "--profile",
+            "quick",
+        ],
+    );
+    assert_eq!(s.code, 0, "{}", s.stdout);
+    assert_eq!(s.line("TLSv1.1 "), "TLSv1.1  not offered");
+    assert_eq!(s.line("TLSv1.2 "), "TLSv1.2  offered");
+    assert_eq!(s.line("TLSv1.3 "), "TLSv1.3  offered");
+    assert_eq!(s.line("#0"), "#0 CN=localhost");
+    assert_eq!(s.line("names"), "names   localhost, 127.0.0.1");
+    assert!(!s.has("cert.hostname_mismatch"), "{}", s.stdout);
+    assert!(!s.has("cert.untrusted"), "{}", s.stdout);
 }
 
 /// Reads a bounded raw MySQL packet or TLS record for the test-only relay.

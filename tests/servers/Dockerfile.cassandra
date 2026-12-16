@@ -1,0 +1,26 @@
+FROM docker.io/library/cassandra:5.0@sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31
+# CQL has no STARTTLS step: with client encryption enabled (and `optional`
+# off) the native transport port speaks TLS from the first byte.
+COPY server.pem server.key /etc/cassandra-tls/
+# Docker BuildKit would apply a COPY --chmod to the new directory too, which
+# leaves the keystore unreachable for the cassandra user; set modes here.
+RUN cat /etc/cassandra-tls/server.key /etc/cassandra-tls/server.pem > /etc/cassandra-tls/keystore.pem \
+ && rm /etc/cassandra-tls/server.key /etc/cassandra-tls/server.pem \
+ && chown -R cassandra:cassandra /etc/cassandra-tls \
+ && chmod 0755 /etc/cassandra-tls \
+ && chmod 0400 /etc/cassandra-tls/keystore.pem \
+ && sed -i '/^client_encryption_options:/,/^$/d' /etc/cassandra/cassandra.yaml \
+ && printf '%s\n' \
+  'client_encryption_options:' \
+  '  enabled: true' \
+  '  optional: false' \
+  '  ssl_context_factory:' \
+  '    class_name: org.apache.cassandra.security.PEMBasedSslContextFactory' \
+  '  keystore: /etc/cassandra-tls/keystore.pem' \
+  '  require_client_auth: false' \
+  '  accepted_protocols: [TLSv1.2, TLSv1.3]' \
+  >> /etc/cassandra/cassandra.yaml
+# Single throwaway node: small heap, no waiting for gossip peers.
+ENV MAX_HEAP_SIZE=512M \
+    HEAP_NEWSIZE=128M \
+    JVM_EXTRA_OPTS="-Dcassandra.skip_wait_for_gossip_to_settle=0 -Dcassandra.load_ring_state=false"

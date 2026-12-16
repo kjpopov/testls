@@ -1,7 +1,7 @@
 ; Reverse zone for the fixture network; matches fixtures.test.zone.
 $ORIGIN 53.253.10.in-addr.arpa.
 $TTL 3600
-@   IN SOA ns.fixtures.test. hostmaster.fixtures.test. 1 3600 600 86400 3600
+@   IN SOA ns.fixtures.test. hostmaster.fixtures.test. 2 3600 600 86400 3600
 @   IN NS  ns.fixtures.test.
 1   IN PTR gateway.fixtures.test.
 10  IN PTR legacy.fixtures.test.
@@ -13,6 +13,7 @@ $TTL 3600
 25  IN PTR smtp.fixtures.test.
 26  IN PTR mail.fixtures.test.
 27  IN PTR mysql.fixtures.test.
+28  IN PTR cassandra.fixtures.test.
 35  IN PTR heartbleed.fixtures.test.
 36  IN PTR heartbleed-patched.fixtures.test.
 37  IN PTR ccs-patched.fixtures.test.
@@ -22,6 +23,6 @@ $TTL 3600
 ; Unassigned hosts get the same generated names as other peers (Corefile).
 $GENERATE 2-9     $ PTR ip-10-253-53-$.peer.fixtures.test.
 $GENERATE 12-20   $ PTR ip-10-253-53-$.peer.fixtures.test.
-$GENERATE 28-34   $ PTR ip-10-253-53-$.peer.fixtures.test.
+$GENERATE 29-34   $ PTR ip-10-253-53-$.peer.fixtures.test.
 $GENERATE 40-52   $ PTR ip-10-253-53-$.peer.fixtures.test.
 $GENERATE 54-254  $ PTR ip-10-253-53-$.peer.fixtures.test.
