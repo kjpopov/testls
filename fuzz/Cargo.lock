@@ -1657,9 +1657,9 @@ dependencies = [
 
 [[package]]
 name = "rcgen"
-version = "0.14.10"
+version = "0.14.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8774e05a7d0de114588e6a28fe7e71694b82614ed569d86d8b389dfbc98b8ad8"
+checksum = "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e"
 dependencies = [
  "pem 4.0.0",
  "ring",
@@ -1739,9 +1739,9 @@ dependencies = [
 
 [[package]]
 name = "rtci-crypto"
-version = "0.6.13"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae5205666a6a9c9ba54e923e7d447c3859a7a6e3966faec4a793388b728101ee"
+checksum = "665c3584bea9ec1fbb3e0f5d0a74a8835f8e36f1fa0a31723181a797a8cc5a5a"
 dependencies = [
  "aes 0.8.4",
  "aes 0.9.4",
@@ -1763,9 +1763,9 @@ dependencies = [
 
 [[package]]
 name = "rtci-dtls"
-version = "0.6.13"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "750413ce1cbe0971452daa5a7a1c983e2a16a49a63ceae7e6eaa01b4bb74eaba"
+checksum = "af554a40018cb47a6567f41c5537dbeb923a7786dbecc3c404035c923582e6d6"
 dependencies = [
  "bytecheck",
  "byteorder",
@@ -1776,9 +1776,10 @@ dependencies = [
  "rcgen",
  "rkyv",
  "rtci-crypto",
- "rtci-shared",
+ "rtci-shared 0.9.0",
  "rustls",
  "rustls-webpki",
+ "thiserror 2.0.21",
  "x509-parser 0.16.0",
  "zeroize",
 ]
@@ -1810,6 +1811,23 @@ dependencies = [
  "rand",
  "serde",
  "substring",
+ "thiserror 2.0.21",
+ "url",
+ "winapi",
+]
+
+[[package]]
+name = "rtci-shared"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2011fe5a3e9446d3d10593cd15114006aaccf3f52f2306e6a71567a22cc67454"
+dependencies = [
+ "bitflags 1.3.2",
+ "bytes",
+ "libc",
+ "nix",
+ "rand",
+ "serde",
  "thiserror 2.0.21",
  "url",
  "winapi",
@@ -2158,7 +2176,7 @@ dependencies = [
  "quinn",
  "ring",
  "rtci-dtls",
- "rtci-shared",
+ "rtci-shared 0.6.13",
  "rustls",
  "testls-data",
  "testls-wire",
